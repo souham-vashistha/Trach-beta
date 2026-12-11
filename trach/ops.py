@@ -212,9 +212,12 @@ def swap_exchange(scorer: Scorer, groups, requesters, volunteers=(), max_cycle: 
             if not ok:
                 break
         if ok:
-            # ng[k] is the new group for the room of cyc[k+1]; store rooms in the same order
-            # so apply_exchanges puts each new group behind the right door.
-            valid.append(Exchange(cyc, tuple(r for r, _ in ng), [g for _, g in ng], gain))
+            # rooms[k] is mover k's current room and new_rooms[k] the group that room will
+            # hold (ng is keyed by the room each mover moves *into*), so apply_exchanges puts
+            # each new group behind the right door.
+            by_room = dict(ng)
+            rooms_k = tuple(where[s] for s in cyc)
+            valid.append(Exchange(cyc, rooms_k, [by_room[r] for r in rooms_k], gain))
     if not valid:
         return []
 

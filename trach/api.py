@@ -473,55 +473,11 @@ class Hostel:
         return out
 
     def _attribute(self, reasons: list[str], group: tuple[int, ...]) -> list[str]:
-        """Name whose firm limit blocks a room ("S-12's firm limit on late lights ...").
-
-        The engine's blocker text names the topic and the room's students but not who
-        holds the limit. Re-derive it the way the negotiation does: the lowest room rule
-        anyone can hold to is the highest committed minimum in the room; at that rule,
-        each student experiences the others' levels (the loudest one, or the sum for
-        additive topics in triples) and is blocked if that is past their firm limit.
-        For a shared setting (fan/AC) two students are blocked if their tolerated ranges
-        don't overlap. Anything not explained this way keeps the engine's sentence.
-        """
-        c, sc = self.cohort, self.scorer
-        sid = self._sid
-        out = []
-        for text in reasons:
-            topic = next((tp for tp in TOPICS if text.startswith(f"'{tp.label}'")), None)
-            found = []
-            if topic is not None:
-                t = TOPICS.index(topic)
-                lv = topic.levels
-                missing = lambda j: " (answer missing; assumed)" if sc.unk[j, t] else ""  # noqa: E731
-                if topic.kind == "shared":
-                    for i, j in ((i, j) for i in group for j in group if i < j):
-                        bi, bj = int(sc.beh_cons[i, t]), int(sc.beh_cons[j, t])
-                        if abs(bi - bj) > c.acc[i, t] + c.acc[j, t]:
-                            found.append(f"'{topic.label}': {sid(i)} needs about '{lv[bi]}'{missing(i)} and "
-                                         f"{sid(j)} about '{lv[bj]}'{missing(j)}; no setting suits both")
-                else:
-                    floor = max(int(sc.flex_cons[k, t]) for k in group)
-                    setter = max(group, key=lambda k: sc.flex_cons[k, t])
-                    adopted = {k: min(int(sc.beh_cons[k, t]), floor) for k in group}
-                    for i in group:
-                        others = [j for j in group if j != i]
-                        limit = f"{sid(i)}'s firm limit on '{topic.label}' is '{lv[c.acc[i, t]]}'"
-                        if topic.aggregate == "sum" and len(group) == 3:
-                            pm = np.array(topic.per_month, float)
-                            level = min(int(np.searchsorted(pm, sum(pm[adopted[j]] for j in others))), len(pm) - 1)
-                            if level > c.acc[i, t]:
-                                found.append(f"{limit}; together {' and '.join(map(sid, others))} come to "
-                                             f"at least '{lv[level]}'")
-                            continue
-                        for j in others:
-                            if adopted[j] > c.acc[i, t]:
-                                why = (f"can go no lower than '{lv[adopted[j]]}'{missing(j)}" if j == setter
-                                       or adopted[j] == sc.flex_cons[j, t] else
-                                       f"would stay at '{lv[adopted[j]]}' because {sid(setter)} can go no "
-                                       f"lower than '{lv[floor]}'")
-                                found.append(f"{limit}; {sid(j)} {why}")
-            out += found or [text]
-        return out
+        """Name whose firm limit blocks a room: delegated to the engine
+        (``trach.explain.explain_infeasible``), which works per topic from the same
+        negotiation rules the scorer uses."""
+        from .explain import explain_infeasible
+        return explain_infeasible(self.scorer, group) or reasons
 
     def _check(self, edit) -> tuple[dict, list[tuple[str, tuple]]]:
         """Validate an edit given in warden ids. Returns (result, changes) where
@@ -731,13 +687,7 @@ class Hostel:
             return {"applied": len(chosen), "version": self.version}
 
     def _cycle_groups(self, movers) -> dict[str, tuple[int, ...]]:
-        """New groups for a swap cycle: student k takes the bed of student k+1.
-
-        Built here rather than with ``ops.apply_exchanges``, which pairs
-        ``Exchange.new_rooms[k]`` (the room of ``movers[k+1]``) with ``rooms[k]``: the
-        groups come out right but on the wrong doors, so the roommates who stay would be
-        the ones asked to move.
-        """
+        """New groups for a swap cycle (student k takes the bed of student k+1), by room."""
         where = self._where()
         out = {}
         for k, s in enumerate(movers):

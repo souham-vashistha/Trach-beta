@@ -61,6 +61,41 @@ def instrument_sections():
             "See `bench/instrument_results.json` and the summary in §4.7.\n"]
 
 
+def fairness_sections():
+    p = ROOT / "bench" / "fairness_results.json"
+    if not p.exists():
+        return []
+    F = json.loads(p.read_text())
+    pol = F["policies"]
+    md = [f"### 12.11 Segregation audit ({len(F['seeds'])} seeds × {F['n_students']} students)\n",
+          f"Fictional opt-in group label correlated with diet ({F['group_model']}). Isolation index: 0 = "
+          "as mixed as random placement, 1 = fully separated. Friction and firm-limit crossings are judged "
+          "on everyone's full original answers, so switching a topic off shows its true cost.\n",
+          table(["Placement", "Isolation index", "Homogeneous rooms", "Mean burden", "Rooms crossing a firm limit"],
+                [[k, f"{v['isolation_index']:.3f}", f"{100 * v['homogeneous_rooms']:.1f}%", f"{v['mean_burden']:.2f}",
+                  f"{v['rooms_crossing_firm_limit_pct']:.1f}%"] for k, v in pol.items()]), ""]
+    return md
+
+
+def ope_sections():
+    p = ROOT / "bench" / "ope_results.json"
+    if not p.exists():
+        return []
+    O = json.loads(p.read_text())
+    md = [f"### 12.12 Off-policy evaluation against known truth ({O['n_students']} students, K = {O['K']} drafts)\n",
+          "Logged: rules v1, one near-optimal draft at random. Each estimator predicts a candidate ruleset's "
+          "true disruption rate without deploying it.\n"]
+    rows = []
+    for name, s in O["summary"].items():
+        for est, label in (("dm", "Direct model"), ("ips", "IPS"), ("snips", "Self-normalised IPS"), ("dr", "Doubly robust")):
+            rows.append([name, label, f"{100 * s['truth_mean']:.1f}%", f"{100 * s[est + '_bias']:+.1f} pts",
+                         f"{100 * s[est + '_rmse']:.1f} pts"])
+    md.append(table(["Candidate ruleset", "Estimator", "True disruption", "Bias", "RMSE"], rows))
+    md.append("\n" + " ".join(f"*{k}*: overlap {100 * v['overlap_mean']:.0f}% of logged students, effective "
+                               f"sample {v['ess_mean']:.0f} of {v['n_mean']:.0f}." for k, v in O["summary"].items()) + "\n")
+    return md
+
+
 def main():
     md = []
     sc = RES.get("scale", [])
@@ -166,7 +201,7 @@ def main():
                           pw["rooms_per_arm_clustered"]]]))
         md.append("\nBaseline and ICC are assumptions to replace with pilot data.\n")
     md.append(f"*Benchmark wall time: {RES.get('wall_seconds', '?')} s on {RES['machine']['cpus']} cores.*")
-    md += learning_sections() + instrument_sections()
+    md += learning_sections() + instrument_sections() + fairness_sections() + ope_sections()
 
     body = "\n".join(md)
     doc = DOC.read_text()

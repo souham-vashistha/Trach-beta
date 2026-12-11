@@ -189,6 +189,26 @@ def phase(s: Session) -> int:
     return 3 if not s.complete else 4
 
 
+def chapter_fraction(s: Session, ph: int) -> float:
+    """How far through the current chapter (for the day track). Progress only."""
+    if ph == 0:
+        done, total = len(s.beh), len(KEYS)
+    elif ph == 1:
+        need = [k for t, k in enumerate(KEYS) if INTENSITY[t] or s.beh[k] != UNKNOWN]
+        done, total = sum(k in s.tol for k in need), len(need) + 1
+    elif ph == 2:
+        done = sum(c is not None for c in s.bws_core) + len(s.bws_extra)
+        total = len(s.bws_core) + EXPECTED_TIEBREAK
+    elif ph == 3:
+        rel = [k for t, k in enumerate(KEYS) if s.flex_relevant(t)]
+        done = sum(k in s.flex for k in rel) + (s.sociability is not None) + s.conflict_answered \
+            + (s.interests is not None)
+        total = len(rel) + 3
+    else:
+        return 1.0
+    return round(min(done / total, 0.95), 3) if total else 0.0
+
+
 def remaining_seconds(s: Session) -> float:
     """Estimated seconds left, from the engine's own per-screen estimates (items.SECONDS)."""
     rem = SUMMARY_SECONDS
@@ -420,6 +440,7 @@ class SurveyService:
         ph = 4 if editing else phase(s)
         out = {"token": st.token, "chapter": ph, "chapters": CHAPTERS, "progress": progress(s),
                "submitted": bool(st.submitted)}
+        out["progress"]["chapter_fraction"] = chapter_fraction(s, ph)
         if editing:
             out["progress"]["fraction"] = 1.0
         if item is None:

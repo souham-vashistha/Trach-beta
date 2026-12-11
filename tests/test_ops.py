@@ -141,3 +141,18 @@ def test_blocked_reason_names_the_student_and_their_limit():
     from trach.explain import explain_infeasible
     msg = explain_infeasible(Scorer(c), (0, 1))[0]
     assert "s0's firm limit" in msg and "s1" in msg and "can't change" in msg
+
+
+def test_exchange_rooms_are_the_movers_current_rooms():
+    c = make_cohort(200, seed=16)
+    job = run_job(c, make_rooms(200), time_limit=20)
+    groups = job.solve.groups
+    where = {s: r for r, g in enumerate(groups) for s in g}
+    rng = np.random.default_rng(1)
+    ex = swap_exchange(job.scorer, groups, rng.choice(200, 40, replace=False).tolist(),
+                       rng.choice(200, 20, replace=False).tolist())
+    for e in ex:
+        assert all(where[s] == r for s, r in zip(e.movers, e.rooms))
+        for k, s in enumerate(e.movers):     # mover k ends up where mover k+1 was
+            nxt = e.rooms[(k + 1) % len(e.rooms)]
+            assert s in e.new_rooms[e.rooms.index(nxt)]
