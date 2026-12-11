@@ -4,3 +4,4 @@ __pycache__/
 bench/run*.log
 .venv/
 bench/results_quick.json
+bench/chain.log

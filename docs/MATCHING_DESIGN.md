@@ -31,7 +31,7 @@ The simulations in §12.9–12.10 changed the order of priorities in an earlier 
 4. **Optimise the whole hostel; this part is solved.**
    - Coverage first, then friction with a mild fairness penalty (§12.5b).
    - Exact pair scoring, and shortlisted triples that lose nothing measurable (§12.2–12.3).
-   - An LP-based MIP solver (HiGHS) with a certified optimality gap; CP-SAT was ~30% worse (§12.1).
+   - An LP-based MIP solver (HiGHS) with a certified optimality gap; CP-SAT was 37% worse at 200 students and more than twice as bad at 1,000 (§12.1).
    - Don't spend more engineering here until real data says otherwise. *(§6–7)*
 5. **Wardens decide; the system drafts.**
    - An exception queue with one reason per unplaced student.
@@ -115,12 +115,12 @@ The previous plan is sensible: behaviour over traits, warden review, conservativ
 | # | Previous plan | Change | Why it matters |
 |---|---|---|---|
 | 1 | Score each topic pairwise, then add a "joint check" for triples | **Score every room as a negotiation**: for each topic, find the house rule (norm) that is cheapest for the whole room; costs and feasibility fall out of it | One mechanism for doubles and triples; produces the roommate agreement for free; explains itself (§5.2) |
-| 2 | "Every pair in a triple can look feasible while the group cannot" as a general concern | **Proved where it can and cannot happen.** For schedule-type and shared-setting topics, pairwise feasibility *implies* room feasibility (Helly property, §5.4). It fails only for **additive load** (guests, noise evenings), which the plan did not model | Correctness. In synthetic cohorts, **33% of triples whose three pairs all work fail as a room** once load adds up; a sum-of-pairs model placed **75 students into triples that break someone's firm limit** (§12.4) |
+| 2 | "Every pair in a triple can look feasible while the group cannot" as a general concern | **Proved where it can and cannot happen.** For schedule-type and shared-setting topics, pairwise feasibility *implies* room feasibility (Helly property, §5.4). It fails only for **additive load** (guests, noise evenings), which the plan did not model | Correctness. In synthetic cohorts, **about a quarter of triples whose three pairs all work fail as a room** once load adds up; a sum-of-pairs model placed **84 students into triples that break someone's firm limit** (§12.4) |
 | 3 | Count compromises with equal weight to avoid false precision | **Elicit importance with best–worst scaling** and use three coarse tiers (1/2/4). Equal counting *is* a weighting—an arbitrary one | Students trade off; asking them to rank trade-offs is far more reliable than rating sliders, and coarse tiers avoid false precision |
 | 4 | Students mark firm limits freely | **Firm-limit budget (max 3)** and **public commitments** | Without a budget, marking everything "firm" is a free, dominant strategy. Commitments shown to the roommate make "I can change" costly to fake (§4.4) |
-| 5 | Lexicographic: total compromises, then worst-off as tiebreak | **Coverage first, then a convex welfare function** φ(x)=x+γx² over per-student burden | A single tunable "inequality aversion" knob. Measured: the default costs **+0.9% total friction** and cuts the **worst-off student's burden by a third** vs. pure total-minimisation (§12.5b) |
+| 5 | Lexicographic: total compromises, then worst-off as tiebreak | **Coverage first, then a convex welfare function** φ(x)=x+γx² over per-student burden | A single tunable "inequality aversion" knob. Measured: the default costs **+1.5% total friction** and cuts the **worst-off student's burden by about a fifth** (8 → 6.5) vs. pure total-minimisation (§12.5b) |
 | 6 | Related topics may double count; keep reasons visible | **Disruption channels**: topics map to sleep/focus/space/privacy/comfort; within a channel, cost = max + ½·rest | One bad night that is loud *and* bright is one bad night |
-| 7 | OR-Tools CP-SAT | **LP-based MIP (HiGHS) with greedy warm start, CP-SAT as fallback** | Measured: on 200 students CP-SAT was still ~30% from optimal after 30 s; HiGHS proved optimality in <1 s. At 1,000 students the full job runs in ~25 s with a certified gap under 0.05% (§12.1) |
+| 7 | OR-Tools CP-SAT | **LP-based MIP (HiGHS) with greedy warm start, CP-SAT as fallback** | Measured on the same candidates and a 30 s limit: CP-SAT was 37% worse at 200 students and 114% worse at 1,000; HiGHS finished in under 2 s at 200. At 1,000 students the full job runs in 19–42 s with a certified gap ≤ 0.1% (§12.1) |
 | 8 | Learn later with "a simple model" | **Design for learning from day one**: log everything, and **randomise among near-optimal assignments** with known probabilities | Without this you only ever see outcomes for rooms your own rules chose (selective labels), and you cannot learn which rules are wrong (§9.3) |
 | 9 | Re-run keeps confirmed placements fixed | Also add a **minimal-disruption rerun** (penalise changes vs. the last draft) | Wardens lose trust when one edit reshuffles 300 unrelated rooms |
 | 10 | Generic compliance | **India-specific**: DPDP Act consent incl. verifiable parental consent for under-18s, food/diet as a behaviour with proxy-discrimination audits, regional-language instruments, WhatsApp/OTP flows | First-years can be 17 (the 2025 Rules exempt educational institutions from parental consent only for permitted purposes, so whether matching qualifies is a question for counsel); diet correlates with religion and caste; a lifestyle matcher can silently segregate (§13) |
@@ -298,7 +298,7 @@ The output is not just a number. It is a draft agreement: for each topic, the no
 
 **Sketch.** For one topic, the feasible norms for a room form an interval. Its lower end is $\max_k f_k$ (everyone above the norm must be able to reach it). Its upper end is the smallest $a_j$ among people whose tolerance some roommate's usual behaviour exceeds. Pairwise feasibility guarantees every lower bound sits below every upper bound. Intervals on a line that intersect pairwise share a common point (Helly's theorem in one dimension), so a common norm exists. For shared settings, each person's acceptable set is an interval around their ideal; same argument.
 
-**Consequence.** Joint triple checks are only needed for **additive** topics: guests, audio evenings, and anything else that accumulates. Example (a unit test in `tests/`): A tolerates visitors at most weekly; B and C each have friends over weekly. A+B works, A+C works, A+B+C means twice weekly and breaks A's firm limit, unless B and C both commit to monthly. The previous plan's "joint commitments" concern is real, but only here, and it needs a load model it didn't have. How often it bites depends on the load model: in the synthetic benchmark, which rounds combined frequency *up* to the next answer option (a cautious choice to validate with students), a third of pairwise-compatible triples fail on load (§12.4). Even if the real figure is a fraction of that, a sum-of-pairs model would silently place students past their firm limits. Costs still differ between pairs and triples on every topic (§5.3), which is why triples are always scored as rooms.
+**Consequence.** Joint triple checks are only needed for **additive** topics: guests, audio evenings, and anything else that accumulates. Example (a unit test in `tests/`): A tolerates visitors at most weekly; B and C each have friends over weekly. A+B works, A+C works, A+B+C means twice weekly and breaks A's firm limit, unless B and C both commit to monthly. The previous plan's "joint commitments" concern is real, but only here, and it needs a load model it didn't have. How often it bites depends on the load model: in the synthetic benchmark, which rounds combined frequency *up* to the next answer option (a cautious choice to validate with students), about a quarter of pairwise-compatible triples fail on load (§12.4). Even if the real figure is a fraction of that, a sum-of-pairs model would silently place students past their firm limits. Costs still differ between pairs and triples on every topic (§5.3), which is why triples are always scored as rooms.
 
 ### 5.5 Triples: the two-against-one risk
 
@@ -478,7 +478,7 @@ If the engine always picks the single best draft, every outcome we observe comes
 2. Generate $K$ (e.g. 5) **diverse near-optimal drafts**, each within $(1+\varepsilon)C^*$ of the optimum (ε = 2%) and each differing from the others by at least 5% of rooms.
 3. Pick one uniformly at random and log it. Each room's propensity = the share of the K drafts that contain it.
 
-Cost: at most ε extra friction by our own rules, which are themselves uncertain to more than ε. Measured (§12.7): five drafts all within **0.02%** of the optimum, yet **17.5% of rooms vary** between them. There are many near-equivalent assignments, so exploration is almost free. Benefit: outcome data with variation the rules didn't fully control, enabling **inverse-propensity and doubly-robust estimates** (Dudík, Langford & Li, ICML 2011) of how alternative rules would have performed.
+Cost: at most ε extra friction by our own rules, which are themselves uncertain to more than ε. Measured (§12.7): five drafts all within **±0.05%** of each other (the solver stops within 0.1% of optimal, so some alternatives even come out slightly better than the first), yet **~22% of rooms vary** between them. There are many near-equivalent assignments, so exploration is almost free. Benefit: outcome data with variation the rules didn't fully control, enabling **inverse-propensity and doubly-robust estimates** (Dudík, Langford & Li, ICML 2011) of how alternative rules would have performed.
 
 **But it buys less than you'd hope** (§12.9). Near-equivalent drafts are near-equivalent *in the features that matter*, so they add little information about severities. Keep logged randomisation for honest off-policy evaluation of small changes. The trial's control arm is the main source of learning signal (§9.6).
 
@@ -567,22 +567,27 @@ Research says roommates adapt, and communication and responsiveness predict rela
 
 | Students | Seed | Pair scoring (s) | Candidates (s) | Solve (s) | **Total (s)** | Candidate pairs | Candidate triples | Placed / beds | Certified gap |
 |---|---|---|---|---|---|---|---|---|---|
-| 1000 | 1 | 1.83 | 2.01 | 21.29 | **25.13** | 23,865 | 18,954 | 999 / 999 | 0.034% |
-| 1000 | 2 | 1.7 | 1.99 | 19.54 | **23.24** | 24,147 | 19,124 | 999 / 999 | 0.035% |
-| 2000 | 1 | 7.14 | 3.95 | 141.33 | **152.42** | 48,997 | 39,513 | 1999 / 1999 | 0.054% |
-| 2000 | 2 | 7.03 | 4.11 | 114.44 | **125.57** | 48,679 | 39,483 | 1999 / 1999 | 0.051% |
+| 1000 | 1 | 1.77 | 2.42 | 38.17 | **42.36** | 24,461 | 19,672 | 999 / 999 | 0.1% |
+| 1000 | 2 | 1.71 | 2.31 | 15.23 | **19.25** | 24,455 | 19,712 | 999 / 999 | 0.052% |
+| 2000 | 1 | 7.26 | 4.48 | 127.2 | **138.94** | 50,109 | 41,020 | 1999 / 1999 | 0.111% |
+| 2000 | 2 | 7.35 | 4.46 | 144.1 | **155.9** | 50,240 | 40,675 | 1999 / 1999 | 0.076% |
 
 Pair scoring is exhaustive (every pair, full negotiation over all norms). *Certified gap* is the solver's proven distance from the best assignment over the candidate set; §12.2–12.3 measure what the candidate set itself costs.
 
-**Solver comparison** (same 200-student candidate set of 7,965 rooms, same objective): HiGHS proved the optimum (5,735) in under 1 s with a warm start. CP-SAT with 4 workers reached 7,795 after 30 s, and 7,445 with its heaviest LP setting (**+30%**). At 1,000 students, CBC got within 1.6% in ~60 s, while SCIP did not finish the coverage stage in 60 s (943 placed vs. 999). LP-based search wins because set packing has a tight LP relaxation.
+#### Solver comparison (same candidates, same objective, 30 s limit each)
+
+| Students | Candidate rooms | HiGHS (s) | HiGHS objective | CP-SAT (s) | CP-SAT objective | CP-SAT vs best |
+|---|---|---|---|---|---|---|
+| 200 | 8,155 | 1.7 | 5192 | 32.2 | 7136 | +37.4% |
+| 1000 | 44,133 | 37.9 | 15421 | 40.0 | 32994 | +114.0% |
 
 ### 12.2 Shortlist loss vs. exhaustive search (doubles + triples)
 
 | Students | Seed | All feasible groups | Exhaustive objective | Loss @ K4/3 (pair/triple) | Loss @ K8/6 (pair/triple) | Loss @ K16/12 (pair/triple) | Loss @ K32/24 (pair/triple) |
 |---|---|---|---|---|---|---|---|
-| 48 | 1 | 3,241 | 2705 | 2.4% | 0.0% | 0.0% | 0.0% |
-| 48 | 2 | 4,247 | 2493 | 2.25% | 1.12% | 0.0% | 0.0% |
-| 48 | 3 | 3,414 | 2523 | 3.05% | 0.0% | 0.0% | 0.0% |
+| 48 | 1 | 4,733 | 2180 | 1.47% | 0.0% | 0.0% | 0.0% |
+| 48 | 2 | 7,149 | 1917 | 10.85% | 0.0% | 0.0% | 0.0% |
+| 48 | 3 | 4,524 | 1866 | 1.55% | 0.0% | 0.0% | 0.0% |
 
 Loss = extra objective (convex friction) from searching only shortlisted rooms. Exhaustive search enumerates every pair and every triple.
 
@@ -590,27 +595,27 @@ Loss = extra objective (convex friction) from searching only shortlisted rooms. 
 
 | Students | All feasible pairs | Exact objective | Exact solve (s) | K=32 objective | K=32 solve (s) | Shortlist loss |
 |---|---|---|---|---|---|---|
-| 500 | 65,890 | 9169 | 26.1 | 9169 | 1.6 | 0.0% |
+| 500 | 71,543 | 7695 | 63.9 | 7695 | 1.6 | 0.0% |
 
 ### 12.4 Triples: joint scoring vs. sum of pairs
 
 | Measure | Value |
 |---|---|
-| Random triples whose three pairs are all feasible (sampled) | 165,286 |
-| …of which the room as a whole is infeasible (additive load) | 33.31% |
+| Random triples whose three pairs are all feasible (sampled) | 194,602 |
+| …of which the room as a whole is infeasible (additive load) | 25.99% |
 | Naive model (triple = sum of pairs): triples placed | 83 |
-| …that actually break a firm limit when scored as rooms | 25 rooms / 75 students |
-| …true mean burden in its feasible triples | 2.98 |
-| Joint (negotiation) model: mean burden in triples | 2.07 |
+| …that actually break a firm limit when scored as rooms | 28 rooms / 84 students |
+| …true mean burden in its feasible triples | 2.86 |
+| Joint (negotiation) model: mean burden in triples | 1.71 |
 
 ### 12.5a Against baselines (n = 1,000, same rules used to score every method)
 
 | Method | Rooms crossing a firm limit | Mean burden (feasible rooms) | p90 | Max | Students with zero burden |
 |---|---|---|---|---|---|
-| random (status quo proxy) | 53.1% | 7.3 | 14.0 | 25.0 | 4.5% |
-| random among firm-limit-feasible rooms | 0.0% | 3.5 | 6.0 | 14.0 | 6.9% |
-| greedy cheapest-first | 0.0% | 1.73 | 4.0 | 11.0 | 23.8% |
-| Trach engine (optimised) | 0.0% | 1.61 | 3.0 | 7.0 | 25.0% |
+| random (status quo proxy) | 51.3% | 5.96 | 12.0 | 28.0 | 5.3% |
+| random among firm-limit-feasible rooms | 0.0% | 2.83 | 5.0 | 10.0 | 8.2% |
+| greedy cheapest-first | 0.0% | 1.42 | 3.0 | 8.0 | 28.3% |
+| Trach engine (optimised) | 0.0% | 1.4 | 3.0 | 6.5 | 24.2% |
 
 The *random* row is a proxy for an uninformed status quo; real colleges already use some questions, so the real-world gap will be smaller. That is what §10 measures.
 
@@ -618,32 +623,39 @@ The *random* row is a proxy for an uninformed status quo; real colleges already 
 
 | Policy | Total burden | Mean | p90 | Worst-off | Zero-burden share | Gini |
 |---|---|---|---|---|---|---|
-| utilitarian (gamma=0) | 1596.0 | 1.6 | 4.0 | 10.5 | 29.0% | 0.522 |
-| convex (gamma=0.125, default) | 1611.0 | 1.61 | 3.0 | 7.0 | 25.0% | 0.477 |
-| strongly convex (gamma=0.5) | 1661.5 | 1.66 | 3.0 | 7.0 | 20.3% | 0.426 |
-| minimax first, then total | 1658.0 | 1.66 | 4.0 | 5.0 | 21.9% | 0.446 |
+| utilitarian (gamma=0) | 1375.0 | 1.38 | 3.0 | 8.0 | 30.5% | 0.519 |
+| convex (gamma=0.125, default) | 1395.0 | 1.4 | 3.0 | 6.5 | 24.2% | 0.447 |
+| strongly convex (gamma=0.5) | 1428.0 | 1.43 | 3.0 | 6.0 | 20.1% | 0.401 |
+| minimax first, then total | 1395.0 | 1.4 | 3.0 | 6.0 | 24.7% | 0.449 |
 
-### 12.6 Robustness to misreporting, and exchange stability
+### 12.6 Misreporting: placed on reported answers, judged on true answers (n = 1,000)
 
-| Answer noise (each answer ±1 level with prob.) | Rooms that would cross a firm limit (mean) | p95 over draws |
-|---|---|---|
-| 5% | 0.4% | 0.8% |
-| 10% | 0.6% | 1.2% |
-| 20% | 0.8% | 1.6% |
+| Reported answers | Policy | Rooms crossing a *true* firm limit | True mean burden (feasible rooms) |
+|---|---|---|---|
+| exact answers | rules v1 | 0.0% | 1.22 |
+| exact answers | robust scoring | 0.0% | 1.75 |
+| 10% of answers off by one level (random) | rules v1 | 3.7% | 1.77 |
+| 10% of answers off by one level (random) | robust scoring | 2.0% | 2.23 |
+| 20% report one level tidier/quieter (idealisation) | rules v1 | 11.4% | 1.85 |
+| 20% report one level tidier/quieter (idealisation) | robust scoring | 9.2% | 2.19 |
+| realistic mix (idealise 20%, slips 10%, overclaim 15%, unknown 3%) | rules v1 | 17.0% | 2.37 |
+| realistic mix (idealise 20%, slips 10%, overclaim 15%, unknown 3%) | robust scoring | 11.1% | 2.63 |
 
-Exchange stability: of 39,888 sampled cross-room swaps, **9** (0.02%) would make both swapping students strictly better off without breaking any firm limit. These are the swap requests wardens will see; the swap exchange (§11) turns them into approved moves.
+The optimiser packs students right up to their *reported* limits, so small reporting errors turn into real dealbreaker crossings. This, not solver quality, is the dominant risk; §4 and §11 are the main defences.
+
+Exchange stability: of 39,888 sampled cross-room swaps, **32** (0.08%) would make both swapping students strictly better off without breaking any firm limit.
 
 ### 12.7 Exploration: diverse near-optimal drafts
 
 | Draft | Objective | vs. optimum | Rooms shared with optimum |
 |---|---|---|---|
-| 1 | 18521 | +0.00% | — |
-| 2 | 18524 | +0.02% | 95.2% |
-| 3 | 18524 | +0.02% | 90.0% |
-| 4 | 18525 | +0.02% | 95.0% |
-| 5 | 18525 | +0.02% | 95.2% |
+| 1 | 15421 | +0.00% | — |
+| 2 | 15414 | -0.05% | 84.3% |
+| 3 | 15415 | -0.04% | 86.5% |
+| 4 | 15417 | -0.03% | 87.3% |
+| 5 | 15418 | -0.02% | 91.0% |
 
-Within ε = 2% of the optimum, only **82.5%** of rooms appear in all 5 drafts. The rest carry known propensities < 1, which is what makes unbiased learning possible.
+All drafts are within ε = 2% of the first (negative = slightly better: the solver stops within 0.1% of optimal). Only **77.7%** of rooms appear in all 5 drafts. The rest carry known propensities < 1, which is what makes unbiased learning possible.
 
 ### 12.8 Power for the confirmatory trial
 
@@ -653,7 +665,11 @@ Within ε = 2% of the optimum, only **82.5%** of rooms appear in all 5 drafts. T
 
 Baseline and ICC are assumptions to replace with pilot data.
 
-*Benchmark wall time: 933.0 s on 4 cores.*
+*Benchmark wall time: 1700.0 s on 4 cores.*
+### 12.10 Survey instrument (simulated respondents)
+
+See `bench/instrument_results.json` and the summary in §4.7.
+
 
 <!-- /BENCH -->
 
@@ -709,7 +725,7 @@ Encryption in transit and at rest; SSO/OTP; least privilege; quarterly access re
 | API | Typed REST/JSON; OpenAPI; idempotent job submission |
 | Engine | Python service (`trach/`), stateless workers on a job queue; HiGHS + OR-Tools; pinned versions; container per ruleset version |
 | Storage | Postgres with row-level tenant isolation; object storage for job artifacts (inputs hash, drafts, alternatives); append-only event log → analytics warehouse |
-| SLOs | Placement job for 2,000 students ≤ 2 min p95 (measured 125–152 s before tuning; ~50 s of that is a coverage stage that is skippable when a greedy start already fills every bed); survey screen ≤ 2 s p95 on 3G; 99.5% availability during intake windows (they are seasonal and spiky: scale for August) |
+| SLOs | Placement job for 2,000 students ≤ 2 min p95 (measured 139–156 s: **not yet met**. About a third of it is the coverage stage, which the greedy-start shortcut skips only when greedy already fills every bed, and at 2,000 it doesn't. Next steps: a repair heuristic to complete the greedy packing, or a single weighted objective instead of two stages); survey screen ≤ 2 s p95 on 3G; 99.5% availability during intake windows (they are seasonal and spiky: scale for August) |
 | Observability | Job metrics (stage timings, candidate counts, solver gap, unplaced by reason), survey funnel, override rates, alerting on solver gap > 1% or unknown-rate spikes |
 | Reproducibility | `draft = f(inputs_hash, ruleset_version, seed)`. Any historical draft can be regenerated bit-for-bit for audits and disputes |
 | Testing | Unit tests of every rule (one-sided conflict, firm limits, confirmed change, additive triples, Helly property, channel dedup, unknowns → review); integration tests (inventory, locks, odd rosters, manual mode, determinism); exhaustive-vs-shortlist regression; perf regression at 1k/2k |
@@ -764,7 +780,7 @@ Encryption in transit and at rest; SSO/OTP; least privilege; quarterly access re
 | Wardens don't trust or don't use drafts | Medium | Severe | Explanations, live validation, minimal-disruption reruns, approval control stays with them |
 | Single-college pilot is mistaken for proof | High | Medium | Power analysis in sales material; multi-college trial design |
 | Data breach / consent failure with minors | Low | Severe | DPDP compliance, parental consent flow, India residency, minimisation, pen-test |
-| Seasonal load spike at intake | High | Medium | Queue-based jobs, pre-scaled capacity; the 2,000-student job (125–152 s untuned) needs the coverage-stage shortcut to meet the 2-minute target |
+| Seasonal load spike at intake | High | Medium | Queue-based jobs, pre-scaled capacity; the 2,000-student job (139–156 s) misses the 2-minute target until the coverage stage is sped up (§14) |
 
 ---
 

@@ -149,10 +149,11 @@ def main():
     if eo:
         md.append("### 12.7 Exploration: diverse near-optimal drafts\n")
         md.append(table(["Draft", "Objective", "vs. optimum", "Rooms shared with optimum"],
-                        [[i + 1, c, f"+{100 * (c - eo['costs'][0]) / eo['costs'][0]:.2f}%",
+                        [[i + 1, c, f"{100 * (c - eo['costs'][0]) / eo['costs'][0]:+.2f}%",
                           "—" if i == 0 else f"{100 * eo['room_overlap_with_optimum'][i - 1]:.1f}%"]
                          for i, c in enumerate(eo["costs"])]))
-        md.append(f"\nWithin ε = {int(100 * eo['epsilon'])}% of the optimum, only "
+        md.append(f"\nAll drafts are within ε = {int(100 * eo['epsilon'])}% of the first (negative = slightly better: "
+                  f"the solver stops within 0.1% of optimal). Only "
                   f"**{eo['rooms_in_every_solution_pct']}%** of rooms appear in all {eo['k']} drafts. "
                   "The rest carry known propensities < 1, which is what makes unbiased learning possible.\n")
     pw = RES.get("power")

@@ -6,27 +6,27 @@
     {
       "n": 1000,
       "seed": 1,
-      "pair_scoring": 1.83,
-      "candidates_r0": 2.01,
-      "solve_r0": 21.29,
-      "total": 25.13,
-      "pairs": 23865,
-      "triples": 18954,
+      "pair_scoring": 1.77,
+      "candidates_r0": 2.42,
+      "solve_r0": 38.17,
+      "total": 42.36,
+      "pairs": 24461,
+      "triples": 19672,
       "solver_status": "Optimal",
-      "gap_pct": 0.034,
+      "gap_pct": 0.1,
       "stage_times": {
-        "coverage": 12.52,
-        "friction": 8.59
+        "coverage": 11.7,
+        "friction": 26.31
       },
       "beds": 999,
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1611.0,
-      "mean": 1.6126126050949097,
+      "total_burden": 1395.0,
+      "mean": 1.3963963985443115,
       "p90": 3.0,
-      "max": 7.0,
-      "share_zero": 0.2502502502502503,
-      "gini": 0.477,
+      "max": 6.5,
+      "share_zero": 0.24224224224224225,
+      "gini": 0.447,
       "unplaced_reasons": {
         "room shortage: no complete room left": 1
       }
@@ -34,27 +34,27 @@
     {
       "n": 1000,
       "seed": 2,
-      "pair_scoring": 1.7,
-      "candidates_r0": 1.99,
-      "solve_r0": 19.54,
-      "total": 23.24,
-      "pairs": 24147,
-      "triples": 19124,
+      "pair_scoring": 1.71,
+      "candidates_r0": 2.31,
+      "solve_r0": 15.23,
+      "total": 19.25,
+      "pairs": 24455,
+      "triples": 19712,
       "solver_status": "Optimal",
-      "gap_pct": 0.035,
+      "gap_pct": 0.052,
       "stage_times": {
-        "coverage": 1.16,
-        "friction": 18.28
+        "coverage": 1.42,
+        "friction": 13.71
       },
       "beds": 999,
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1572.0,
-      "mean": 1.5735735893249512,
+      "total_burden": 1376.5,
+      "mean": 1.3778778314590454,
       "p90": 3.0,
-      "max": 7.0,
-      "share_zero": 0.23423423423423423,
-      "gini": 0.451,
+      "max": 6.0,
+      "share_zero": 0.26226226226226224,
+      "gini": 0.46,
       "unplaced_reasons": {
         "room shortage: no complete room left": 1
       }
@@ -62,27 +62,27 @@
     {
       "n": 2000,
       "seed": 1,
-      "pair_scoring": 7.14,
-      "candidates_r0": 3.95,
-      "solve_r0": 141.33,
-      "total": 152.42,
-      "pairs": 48997,
-      "triples": 39513,
+      "pair_scoring": 7.26,
+      "candidates_r0": 4.48,
+      "solve_r0": 127.2,
+      "total": 138.94,
+      "pairs": 50109,
+      "triples": 41020,
       "solver_status": "Optimal",
-      "gap_pct": 0.054,
+      "gap_pct": 0.111,
       "stage_times": {
-        "coverage": 53.65,
-        "friction": 87.47
+        "coverage": 52.78,
+        "friction": 74.22
       },
       "beds": 1999,
       "placed": 1999,
       "coverage": 0.9995,
-      "total_burden": 2519.5,
-      "mean": 1.2603801488876343,
-      "p90": 3.0,
-      "max": 8.0,
-      "share_zero": 0.2836418209104552,
-      "gini": 0.48,
+      "total_burden": 2236.5,
+      "mean": 1.118809461593628,
+      "p90": 2.5,
+      "max": 6.0,
+      "share_zero": 0.32516258129064535,
+      "gini": 0.493,
       "unplaced_reasons": {
         "room shortage: no complete room left": 1
       }
@@ -90,29 +90,67 @@
     {
       "n": 2000,
       "seed": 2,
-      "pair_scoring": 7.03,
-      "candidates_r0": 4.11,
-      "solve_r0": 114.44,
-      "total": 125.57,
-      "pairs": 48679,
-      "triples": 39483,
+      "pair_scoring": 7.35,
+      "candidates_r0": 4.46,
+      "solve_r0": 144.1,
+      "total": 155.9,
+      "pairs": 50240,
+      "triples": 40675,
       "solver_status": "Optimal",
-      "gap_pct": 0.051,
+      "gap_pct": 0.076,
       "stage_times": {
-        "coverage": 51.99,
-        "friction": 62.22
+        "coverage": 78.41,
+        "friction": 65.44
       },
       "beds": 1999,
       "placed": 1999,
       "coverage": 0.9995,
-      "total_burden": 2470.5,
-      "mean": 1.235867977142334,
+      "total_burden": 2335.0,
+      "mean": 1.1680840253829956,
       "p90": 3.0,
-      "max": 6.0,
-      "share_zero": 0.30115057528764383,
-      "gini": 0.491,
+      "max": 5.0,
+      "share_zero": 0.3071535767883942,
+      "gini": 0.481,
       "unplaced_reasons": {
         "room shortage: no complete room left": 1
+      }
+    }
+  ],
+  "solver_comparison": [
+    {
+      "n": 200,
+      "candidates": 8155,
+      "highs": {
+        "seconds": 1.7,
+        "placed": 199,
+        "objective": 5192,
+        "status": "Optimal",
+        "vs_best_pct": 0.0
+      },
+      "cpsat": {
+        "seconds": 32.2,
+        "placed": 199,
+        "objective": 7136,
+        "status": "FEASIBLE",
+        "vs_best_pct": 37.4
+      }
+    },
+    {
+      "n": 1000,
+      "candidates": 44133,
+      "highs": {
+        "seconds": 37.9,
+        "placed": 999,
+        "objective": 15421,
+        "status": "Optimal",
+        "vs_best_pct": 0.0
+      },
+      "cpsat": {
+        "seconds": 40.0,
+        "placed": 999,
+        "objective": 32994,
+        "status": "FEASIBLE",
+        "vs_best_pct": 114.0
       }
     }
   ],
@@ -120,160 +158,160 @@
     {
       "n": 48,
       "seed": 1,
-      "exhaustive_groups": 3241,
+      "exhaustive_groups": 4733,
       "exhaustive_placed": 48,
-      "exhaustive_cost": 2705,
+      "exhaustive_cost": 2180,
       "K4/3": {
-        "groups": 243,
+        "groups": 246,
         "placed": 48,
-        "cost": 2770,
-        "loss_pct": 2.4
+        "cost": 2212,
+        "loss_pct": 1.47
       },
       "K8/6": {
-        "groups": 471,
+        "groups": 475,
         "placed": 48,
-        "cost": 2705,
+        "cost": 2180,
         "loss_pct": 0.0
       },
       "K16/12": {
-        "groups": 843,
+        "groups": 868,
         "placed": 48,
-        "cost": 2705,
+        "cost": 2180,
         "loss_pct": 0.0
       },
       "K32/24": {
-        "groups": 1300,
+        "groups": 1437,
         "placed": 48,
-        "cost": 2705,
+        "cost": 2180,
         "loss_pct": 0.0
       }
     },
     {
       "n": 48,
       "seed": 2,
-      "exhaustive_groups": 4247,
+      "exhaustive_groups": 7149,
       "exhaustive_placed": 48,
-      "exhaustive_cost": 2493,
+      "exhaustive_cost": 1917,
       "K4/3": {
-        "groups": 264,
+        "groups": 266,
         "placed": 48,
-        "cost": 2549,
-        "loss_pct": 2.25
+        "cost": 2125,
+        "loss_pct": 10.85
       },
       "K8/6": {
-        "groups": 512,
+        "groups": 495,
         "placed": 48,
-        "cost": 2521,
-        "loss_pct": 1.12
+        "cost": 1917,
+        "loss_pct": 0.0
       },
       "K16/12": {
-        "groups": 934,
+        "groups": 894,
         "placed": 48,
-        "cost": 2493,
+        "cost": 1917,
         "loss_pct": 0.0
       },
       "K32/24": {
-        "groups": 1482,
+        "groups": 1535,
         "placed": 48,
-        "cost": 2493,
+        "cost": 1917,
         "loss_pct": 0.0
       }
     },
     {
       "n": 48,
       "seed": 3,
-      "exhaustive_groups": 3414,
+      "exhaustive_groups": 4524,
       "exhaustive_placed": 48,
-      "exhaustive_cost": 2523,
+      "exhaustive_cost": 1866,
       "K4/3": {
-        "groups": 238,
+        "groups": 255,
         "placed": 48,
-        "cost": 2600,
-        "loss_pct": 3.05
+        "cost": 1895,
+        "loss_pct": 1.55
       },
       "K8/6": {
-        "groups": 477,
+        "groups": 489,
         "placed": 48,
-        "cost": 2523,
+        "cost": 1866,
         "loss_pct": 0.0
       },
       "K16/12": {
-        "groups": 889,
+        "groups": 901,
         "placed": 48,
-        "cost": 2523,
+        "cost": 1866,
         "loss_pct": 0.0
       },
       "K32/24": {
-        "groups": 1411,
+        "groups": 1437,
         "placed": 48,
-        "cost": 2523,
+        "cost": 1866,
         "loss_pct": 0.0
       }
     }
   ],
   "doubles_exact": {
     "n": 500,
-    "all_feasible_pairs": 65890,
-    "exact_cost": 9169,
+    "all_feasible_pairs": 71543,
+    "exact_cost": 7695,
     "exact_placed": 500,
     "exact_status": "Optimal",
-    "exact_seconds": 26.1,
+    "exact_seconds": 63.9,
     "shortlist_pairs": null,
-    "shortlist_cost": 9169,
+    "shortlist_cost": 7695,
     "shortlist_placed": 500,
     "shortlist_seconds": 1.6,
     "loss_pct": 0.0
   },
   "joint_vs_pairwise": {
-    "sampled_pairwise_feasible_triples": 165286,
-    "jointly_infeasible_pct": 33.31,
+    "sampled_pairwise_feasible_triples": 194602,
+    "jointly_infeasible_pct": 25.99,
     "naive_triples_placed": 83,
-    "naive_triples_actually_infeasible": 25,
-    "naive_students_in_infeasible_triples": 75,
-    "naive_true_mean_burden_feasible_triples": 2.98,
+    "naive_triples_actually_infeasible": 28,
+    "naive_students_in_infeasible_triples": 84,
+    "naive_true_mean_burden_feasible_triples": 2.86,
     "joint_triples_placed": 83,
-    "joint_true_mean_burden_triples": 2.07
+    "joint_true_mean_burden_triples": 1.71
   },
   "baselines": [
     {
       "method": "random (status quo proxy)",
       "rooms": 458,
-      "rooms_crossing_firm_limit_pct": 53.1,
+      "rooms_crossing_firm_limit_pct": 51.3,
       "students_placed": 999,
-      "mean_burden_in_feasible_rooms": 7.3,
-      "p90_burden": 14.0,
-      "max_burden": 25.0,
-      "zero_burden_pct": 4.5
+      "mean_burden_in_feasible_rooms": 5.96,
+      "p90_burden": 12.0,
+      "max_burden": 28.0,
+      "zero_burden_pct": 5.3
     },
     {
       "method": "random among firm-limit-feasible rooms",
       "rooms": 458,
       "rooms_crossing_firm_limit_pct": 0.0,
       "students_placed": 999,
-      "mean_burden_in_feasible_rooms": 3.5,
-      "p90_burden": 6.0,
-      "max_burden": 14.0,
-      "zero_burden_pct": 6.9
+      "mean_burden_in_feasible_rooms": 2.83,
+      "p90_burden": 5.0,
+      "max_burden": 10.0,
+      "zero_burden_pct": 8.2
     },
     {
       "method": "greedy cheapest-first",
-      "rooms": 415,
+      "rooms": 413,
       "rooms_crossing_firm_limit_pct": 0.0,
-      "students_placed": 913,
-      "mean_burden_in_feasible_rooms": 1.73,
-      "p90_burden": 4.0,
-      "max_burden": 11.0,
-      "zero_burden_pct": 23.8
+      "students_placed": 909,
+      "mean_burden_in_feasible_rooms": 1.42,
+      "p90_burden": 3.0,
+      "max_burden": 8.0,
+      "zero_burden_pct": 28.3
     },
     {
       "method": "Trach engine (optimised)",
       "rooms": 458,
       "rooms_crossing_firm_limit_pct": 0.0,
       "students_placed": 999,
-      "mean_burden_in_feasible_rooms": 1.61,
+      "mean_burden_in_feasible_rooms": 1.4,
       "p90_burden": 3.0,
-      "max_burden": 7.0,
-      "zero_burden_pct": 25.0
+      "max_burden": 6.5,
+      "zero_burden_pct": 24.2
     }
   ],
   "fairness": [
@@ -281,92 +319,125 @@
       "policy": "utilitarian (gamma=0)",
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1596.0,
-      "mean": 1.598,
-      "p90": 4.0,
-      "max": 10.5,
-      "share_zero": 0.29,
-      "gini": 0.522,
-      "solve_seconds": 25.8
+      "total_burden": 1375.0,
+      "mean": 1.376,
+      "p90": 3.0,
+      "max": 8.0,
+      "share_zero": 0.305,
+      "gini": 0.519,
+      "solve_seconds": 18.8
     },
     {
       "policy": "convex (gamma=0.125, default)",
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1611.0,
-      "mean": 1.613,
+      "total_burden": 1395.0,
+      "mean": 1.396,
       "p90": 3.0,
-      "max": 7.0,
-      "share_zero": 0.25,
-      "gini": 0.477,
-      "solve_seconds": 22.1
+      "max": 6.5,
+      "share_zero": 0.242,
+      "gini": 0.447,
+      "solve_seconds": 40.1
     },
     {
       "policy": "strongly convex (gamma=0.5)",
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1661.5,
-      "mean": 1.663,
+      "total_burden": 1428.0,
+      "mean": 1.429,
       "p90": 3.0,
-      "max": 7.0,
-      "share_zero": 0.203,
-      "gini": 0.426,
-      "solve_seconds": 41.6
+      "max": 6.0,
+      "share_zero": 0.201,
+      "gini": 0.401,
+      "solve_seconds": 29.5
     },
     {
       "policy": "minimax first, then total",
       "placed": 999,
       "coverage": 0.999,
-      "total_burden": 1658.0,
-      "mean": 1.66,
-      "p90": 4.0,
-      "max": 5.0,
-      "share_zero": 0.219,
-      "gini": 0.446,
-      "solve_seconds": 62.3
+      "total_burden": 1395.0,
+      "mean": 1.396,
+      "p90": 3.0,
+      "max": 6.0,
+      "share_zero": 0.247,
+      "gini": 0.449,
+      "solve_seconds": 105.7
     }
   ],
   "robustness": {
-    "robustness": [
+    "misreporting": [
       {
-        "noise_rate": 0.05,
-        "rooms_broken_mean": 0.0039301310043668115,
-        "rooms_broken_p95": 0.0077510917030567655
+        "answers": "exact answers",
+        "policy": "rules v1",
+        "rooms_crossing_true_firm_limit_pct": 0.0,
+        "true_mean_burden_feasible": 1.22
       },
       {
-        "noise_rate": 0.1,
-        "rooms_broken_mean": 0.0058951965065502186,
-        "rooms_broken_p95": 0.012117903930131001
+        "answers": "exact answers",
+        "policy": "robust scoring",
+        "rooms_crossing_true_firm_limit_pct": 0.0,
+        "true_mean_burden_feasible": 1.75
       },
       {
-        "noise_rate": 0.2,
-        "rooms_broken_mean": 0.008296943231441046,
-        "rooms_broken_p95": 0.01648471615720524
+        "answers": "10% of answers off by one level (random)",
+        "policy": "rules v1",
+        "rooms_crossing_true_firm_limit_pct": 3.7,
+        "true_mean_burden_feasible": 1.77
+      },
+      {
+        "answers": "10% of answers off by one level (random)",
+        "policy": "robust scoring",
+        "rooms_crossing_true_firm_limit_pct": 2.0,
+        "true_mean_burden_feasible": 2.23
+      },
+      {
+        "answers": "20% report one level tidier/quieter (idealisation)",
+        "policy": "rules v1",
+        "rooms_crossing_true_firm_limit_pct": 11.4,
+        "true_mean_burden_feasible": 1.85
+      },
+      {
+        "answers": "20% report one level tidier/quieter (idealisation)",
+        "policy": "robust scoring",
+        "rooms_crossing_true_firm_limit_pct": 9.2,
+        "true_mean_burden_feasible": 2.19
+      },
+      {
+        "answers": "realistic mix (idealise 20%, slips 10%, overclaim 15%, unknown 3%)",
+        "policy": "rules v1",
+        "rooms_crossing_true_firm_limit_pct": 17.0,
+        "true_mean_burden_feasible": 2.37
+      },
+      {
+        "answers": "realistic mix (idealise 20%, slips 10%, overclaim 15%, unknown 3%)",
+        "policy": "robust scoring",
+        "rooms_crossing_true_firm_limit_pct": 11.1,
+        "true_mean_burden_feasible": 2.63
       }
     ],
     "exchange_stability": {
       "checked": 39888,
-      "blocking_swaps": 9,
-      "rate": 0.0002256317689530686
+      "blocking_swaps": 32,
+      "rate": 0.0008022462896109105
     }
   },
   "exploration": {
     "k": 5,
     "epsilon": 0.02,
     "costs": [
-      18521,
-      18524,
-      18524,
-      18525,
-      18525
+      15421,
+      15414,
+      15415,
+      15417,
+      15418
     ],
     "room_overlap_with_optimum": [
-      0.952,
-      0.9,
-      0.95,
-      0.952
+      0.843,
+      0.865,
+      0.873,
+      0.91
     ],
-    "rooms_in_every_solution_pct": 82.5,
+    "rooms_in_every_solution_pct": 77.7,
     "placed": [
       999,
       999,
@@ -384,5 +455,5 @@
     "assumed_icc": 0.02,
     "rooms_per_wing": 60
   },
-  "wall_seconds": 933.0
+  "wall_seconds": 1700.0
 }
