@@ -1,0 +1,135 @@
+"""Render bench/results.json into docs/MATCHING_DESIGN.md §12 (between BENCH markers)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = json.loads((ROOT / "bench" / "results.json").read_text())
+DOC = ROOT / "docs" / "MATCHING_DESIGN.md"
+START, END = "<!-- BENCH -->", "<!-- /BENCH -->"
+
+
+def table(headers, rows):
+    out = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
+    out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def main():
+    md = []
+    sc = RES.get("scale", [])
+    if sc:
+        md.append("### 12.1 Scale: the complete job, end to end\n")
+        md.append(table(
+            ["Students", "Seed", "Pair scoring (s)", "Candidates (s)", "Solve (s)", "**Total (s)**",
+             "Candidate pairs", "Candidate triples", "Placed / beds", "Certified gap"],
+            [[r["n"], r["seed"], r["pair_scoring"], r["candidates_r0"], r["solve_r0"], f"**{r['total']}**",
+              f"{r['pairs']:,}", f"{r['triples']:,}", f"{r['placed']} / {r['beds']}", f"{r['gap_pct']}%"]
+             for r in sc]))
+        md.append("\nPair scoring is exhaustive (every pair, full negotiation over all norms). "
+                  "*Certified gap* is the solver's proven distance from the best assignment over the "
+                  "candidate set; §12.2–12.3 measure what the candidate set itself costs.\n")
+    sv = RES.get("solver_comparison")
+    if sv:
+        md.append("#### Solver comparison (same candidates, same objective, 30 s limit each)\n")
+        md.append(table(["Students", "Candidate rooms", "HiGHS (s)", "HiGHS objective", "CP-SAT (s)",
+                         "CP-SAT objective", "CP-SAT vs best"],
+                        [[r["n"], f"{r['candidates']:,}", r["highs"]["seconds"], r["highs"]["objective"],
+                          r["cpsat"]["seconds"], r["cpsat"]["objective"], f"+{r['cpsat']['vs_best_pct']}%"]
+                         for r in sv]))
+        md.append("")
+    sl = RES.get("shortlist_loss", [])
+    if sl:
+        md.append("### 12.2 Shortlist loss vs. exhaustive search (doubles + triples)\n")
+        keys = [k for k in sl[0] if k.startswith("K")]
+        rows = []
+        for r in sl:
+            rows.append([r["n"], r["seed"], f"{r['exhaustive_groups']:,}", r["exhaustive_cost"]]
+                        + [f"{r[k]['loss_pct']}%" + ("" if r[k]["placed"] == r["exhaustive_placed"] else " ⚠ fewer placed")
+                           for k in keys])
+        md.append(table(["Students", "Seed", "All feasible groups", "Exhaustive objective"]
+                        + [f"Loss @ {k} (pair/triple)" for k in keys], rows))
+        md.append("\nLoss = extra objective (convex friction) from searching only shortlisted rooms. "
+                  "Exhaustive search enumerates every pair and every triple.\n")
+    de = RES.get("doubles_exact")
+    if de:
+        md.append("### 12.3 Doubles-only hostel: exact over every feasible pair\n")
+        md.append(table(["Students", "All feasible pairs", "Exact objective", "Exact solve (s)",
+                         "K=32 objective", "K=32 solve (s)", "Shortlist loss"],
+                        [[de["n"], f"{de['all_feasible_pairs']:,}", de["exact_cost"], de["exact_seconds"],
+                          de["shortlist_cost"], de["shortlist_seconds"], f"{de['loss_pct']}%"]]))
+        md.append("")
+    jp = RES.get("joint_vs_pairwise")
+    if jp:
+        md.append("### 12.4 Triples: joint scoring vs. sum of pairs\n")
+        md.append(table(["Measure", "Value"], [
+            ["Random triples whose three pairs are all feasible (sampled)", f"{jp['sampled_pairwise_feasible_triples']:,}"],
+            ["…of which the room as a whole is infeasible (additive load)", f"{jp['jointly_infeasible_pct']}%"],
+            ["Naive model (triple = sum of pairs): triples placed", jp["naive_triples_placed"]],
+            ["…that actually break a firm limit when scored as rooms", f"{jp['naive_triples_actually_infeasible']} rooms / {jp['naive_students_in_infeasible_triples']} students"],
+            ["…true mean burden in its feasible triples", jp["naive_true_mean_burden_feasible_triples"]],
+            ["Joint (negotiation) model: mean burden in triples", jp["joint_true_mean_burden_triples"]],
+        ]))
+        md.append("")
+    bl = RES.get("baselines")
+    if bl:
+        md.append("### 12.5a Against baselines (n = 1,000, same rules used to score every method)\n")
+        md.append(table(["Method", "Rooms crossing a firm limit", "Mean burden (feasible rooms)",
+                         "p90", "Max", "Students with zero burden"],
+                        [[r["method"], f"{r['rooms_crossing_firm_limit_pct']}%", r["mean_burden_in_feasible_rooms"],
+                          r["p90_burden"], r["max_burden"], f"{r['zero_burden_pct']}%"] for r in bl]))
+        md.append("\nThe *random* row is a proxy for an uninformed status quo; real colleges already "
+                  "use some questions, so the real-world gap will be smaller. That is what §10 measures.\n")
+    fa = RES.get("fairness")
+    if fa:
+        md.append("### 12.5b The fairness knob (n = 1,000; all policies scored by the same burden rules)\n")
+        md.append(table(["Policy", "Total burden", "Mean", "p90", "Worst-off", "Zero-burden share", "Gini"],
+                        [[r["policy"], r["total_burden"], round(r["mean"], 2), r["p90"], r["max"],
+                          f"{100 * r['share_zero']:.1f}%", r["gini"]] for r in fa]))
+        md.append("")
+    rb = RES.get("robustness")
+    if rb:
+        md.append("### 12.6 Robustness to misreporting, and exchange stability\n")
+        md.append(table(["Answer noise (each answer ±1 level with prob.)", "Rooms that would cross a firm limit (mean)", "p95 over draws"],
+                        [[f"{int(100 * r['noise_rate'])}%", f"{100 * r['rooms_broken_mean']:.1f}%",
+                          f"{100 * r['rooms_broken_p95']:.1f}%"] for r in rb["robustness"]]))
+        ex = rb["exchange_stability"]
+        md.append(f"\nExchange stability: of {ex['checked']:,} sampled cross-room swaps, "
+                  f"**{ex['blocking_swaps']}** ({100 * ex['rate']:.2f}%) would make both swapping students strictly "
+                  f"better off without breaking any firm limit. These are the swap requests wardens will see; "
+                  f"the swap exchange (§11) turns them into approved moves.\n")
+    eo = RES.get("exploration")
+    if eo:
+        md.append("### 12.7 Exploration: diverse near-optimal drafts\n")
+        md.append(table(["Draft", "Objective", "vs. optimum", "Rooms shared with optimum"],
+                        [[i + 1, c, f"+{100 * (c - eo['costs'][0]) / eo['costs'][0]:.2f}%",
+                          "—" if i == 0 else f"{100 * eo['room_overlap_with_optimum'][i - 1]:.1f}%"]
+                         for i, c in enumerate(eo["costs"])]))
+        md.append(f"\nWithin ε = {int(100 * eo['epsilon'])}% of the optimum, only "
+                  f"**{eo['rooms_in_every_solution_pct']}%** of rooms appear in all {eo['k']} drafts. "
+                  "The rest carry known propensities < 1, which is what makes unbiased learning possible.\n")
+    pw = RES.get("power")
+    if pw:
+        md.append("### 12.8 Power for the confirmatory trial\n")
+        md.append(table(["Baseline rate", "Target rate", "Rooms per arm (individual randomisation)",
+                         f"Design effect (wings of {pw['rooms_per_wing']}, ICC {pw['assumed_icc']})", "Rooms per arm (clustered)"],
+                        [[f"{int(100 * pw['baseline_rate'])}%", f"{int(100 * pw['target_rate'])}%",
+                          pw["rooms_per_arm_individual"], pw["design_effect_if_randomising_hostel_wings"],
+                          pw["rooms_per_arm_clustered"]]]))
+        md.append("\nBaseline and ICC are assumptions to replace with pilot data.\n")
+    md.append(f"*Benchmark wall time: {RES.get('wall_seconds', '?')} s on {RES['machine']['cpus']} cores.*")
+
+    body = "\n".join(md)
+    doc = DOC.read_text()
+    if END in doc:
+        pre = doc.split(START)[0]
+        post = doc.split(END)[1]
+    else:
+        pre, post = doc.split(START)
+    DOC.write_text(pre + START + "\n\n" + body + "\n\n" + END + post)
+    print("updated", DOC)
+
+
+if __name__ == "__main__":
+    main()
