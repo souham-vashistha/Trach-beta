@@ -1,0 +1,45 @@
+{
+  "true_rates": {
+    "late_activity": 0.25,
+    "early_alarm": 0.05,
+    "in_room_audio": 0.3,
+    "guests": 0.25,
+    "clutter": 0.45,
+    "food": 0.1,
+    "borrowing": 0.2,
+    "fan_ac": 0.0
+  },
+  "estimated_rates": {
+    "late_activity": 0.193,
+    "early_alarm": 0.045,
+    "in_room_audio": 0.258,
+    "guests": 0.225,
+    "clutter": 0.364,
+    "food": 0.091,
+    "borrowing": 0.169,
+    "fan_ac": 0.0
+  },
+  "estimate_mae": 0.03193833415398864,
+  "policies": {
+    "rules v1": {
+      "student_disruption": 0.13113771630862692,
+      "room_disruption": 0.25936872907753356,
+      "students_past_true_firm_limit": 0.11777777777777777
+    },
+    "robust, generic prior (0.2 everywhere)": {
+      "student_disruption": 0.11805011389599679,
+      "room_disruption": 0.2365508088609115,
+      "students_past_true_firm_limit": 0.07687500000000001
+    },
+    "robust, prior learned from roommate reports": {
+      "student_disruption": 0.11856725067146423,
+      "room_disruption": 0.2370861586474389,
+      "students_past_true_firm_limit": 0.08326388888888889
+    },
+    "robust, true per-topic rates": {
+      "student_disruption": 0.11826276821992836,
+      "room_disruption": 0.2372324729942253,
+      "students_past_true_firm_limit": 0.07916666666666668
+    }
+  }
+}
