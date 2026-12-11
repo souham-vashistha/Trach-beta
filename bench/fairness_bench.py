@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from trach.fairness import neutralise, segregation, soften_firm, synthetic_groups
+from trach.fairness import limits_only, neutralise, segregation, soften_firm, synthetic_groups
 from trach.model import TOPICS
 from trach.pipeline import run_job
 from trach.scoring import Scorer
@@ -58,6 +58,8 @@ def run(seeds):
                                                                    time_limit=60).solve.groups
         policies["Trach, food kept as preference but no firm-limit option"] = run_job(
             soften_firm(c, "food"), rooms, time_limit=60).solve.groups
+        policies["Trach, food firm limits kept but no preference pull"] = run_job(
+            limits_only(c, "food"), rooms, time_limit=60).solve.groups
         for name, g in policies.items():
             rows.setdefault(name, []).append({**segregation(g, lab).as_dict(), **judge(c, g)})
         print("fairness", seed, {k: v[-1]["isolation_index"] for k, v in rows.items()}, flush=True)

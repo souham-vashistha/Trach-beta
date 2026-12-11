@@ -47,8 +47,17 @@ def build_cohort(sessions: Iterable[Session | Responses], ids: Iterable[str] | N
 
 @dataclass(frozen=True)
 class SummaryField:
+    """One line of the completion summary.
+
+    role   self | ideal | firm | promise | shared   (topic lines)
+           importance | profile                     (the rest)
+    topic  topic key for topic lines; label is the topic's label (or the profile line's name)
+    """
     item_id: str | None     # item to re-open when tapped (None = not editable here)
-    text: str
+    text: str               # the line itself, without the label
+    role: str = "self"
+    topic: str | None = None
+    label: str = ""
 
 
 def summary_fields(x: Session | Responses) -> list[SummaryField]:
@@ -58,41 +67,44 @@ def summary_fields(x: Session | Responses) -> list[SummaryField]:
         c, topic = CONTENT[k], TOPICS[t]
         b, p, a = int(r.behaviour[t]), int(r.pref[t]), int(r.acc[t])
         L = N_LEVELS[t] - 1
-        if b == UNKNOWN:
-            out.append(SummaryField(f"beh:{k}", f"{topic.label}: you weren't sure - that's fine"))
-        else:
-            out.append(SummaryField(f"beh:{k}", f"{topic.label}: {c.self_phrase[b]}"))
+        line = lambda iid, text, role: SummaryField(iid, text, role, k, topic.label)  # noqa: E731
+        out.append(line(f"beh:{k}", "you weren't sure \u2013 that's fine" if b == UNKNOWN else c.self_phrase[b],
+                        "self"))
         if not INTENSITY[t]:
             if b != UNKNOWN:
-                text = ("  you can live with any setting" if a >= 3 else
-                        f"  you can live with up to {a} step{'s' * (a > 1)} from your setting")
-                out.append(SummaryField(f"tol:{k}", text))
+                out.append(line(f"tol:{k}", "you can live with any setting" if a >= 3 else
+                                f"you can live with up to {a} step{'s' * (a > 1)} from your setting", "shared"))
             continue
         # Phrased as room rules, so "visitors several times a week" can't be misread as a
         # wish for visitors.
         if p < L:
-            out.append(SummaryField(f"tol:{k}", f"  your ideal room rule: {c.norm_phrase[p]}"))
+            out.append(line(f"tol:{k}", f"your ideal room rule: {c.norm_phrase[p]}", "ideal"))
         if a < L:
-            out.append(SummaryField(f"tol:{k}", f"  firm limit - the loosest rule you can accept: {c.norm_phrase[a]}"))
+            out.append(line(f"tol:{k}", f"firm limit \u2013 the loosest rule you can accept: {c.norm_phrase[a]}",
+                            "firm"))
         if r.flex_asked[t] and b != UNKNOWN:
             f = int(r.flex[t])
-            text = (f"  your promise if the room agrees: \"I could reliably {c.flex_opts[f]}\"" if f < b
-                    else "  you'd rather not change this")
-            out.append(SummaryField(f"flex:{k}", text))
+            out.append(line(f"flex:{k}", f"your promise if the room agrees: \"I could reliably {c.flex_opts[f]}\""
+                            if f < b else "you'd rather not change this", "promise"))
     top = [TOPICS[t].label.lower() for t in r.bws_order if r.weight[t] == 4]
     if top:
-        out.append(SummaryField(None, "Matters most to you: " + "; ".join(top)))
-    out.append(SummaryField("sociability", f"Free time: {SOCIABILITY_OPTS[r.sociability].lower()}"))
-    out.append(SummaryField("conflict_style", f"If something bothers you: {CONFLICT_OPTS[r.conflict_style].lower()}"
-                            + (" (you weren't sure)" if "conflict_style_not_sure" in r.flags else "")))
+        out.append(SummaryField(None, "; ".join(top), "importance", None, "Matters most to you"))
+    out.append(SummaryField("sociability", SOCIABILITY_OPTS[r.sociability].lower(), "profile", None, "Free time"))
+    out.append(SummaryField("conflict_style", CONFLICT_OPTS[r.conflict_style].lower()
+                            + (" (you weren't sure)" if "conflict_style_not_sure" in r.flags else ""),
+                            "profile", None, "If something bothers you"))
     picked = [k for i, k in enumerate(INTERESTS) if r.interests >> i & 1]
-    out.append(SummaryField("interests", "Happy to talk about: " + (", ".join(picked) if picked else "-")))
+    out.append(SummaryField("interests", ", ".join(picked) if picked else "\u2013", "profile", None,
+                            "Happy to talk about"))
     return out
+
+
+SUB_ROLES = ("ideal", "firm", "promise", "shared")
 
 
 def summary_text(x: Session | Responses) -> str:
     lines = ["Here's what we understood:"]
-    lines += [f"- {f.text.strip()}" if not f.text.startswith("  ") else f"    {f.text.strip()}"
-              for f in summary_fields(x)]
+    for f in summary_fields(x):
+        lines.append(f"    {f.text}" if f.role in SUB_ROLES else f"- {f.label}: {f.text}")
     lines.append("These become the starting point for your room's agreement. Tap any line to change it.")
     return "\n".join(lines)

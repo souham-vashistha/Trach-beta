@@ -75,6 +75,17 @@ def neutralise(c: Cohort, topic: str) -> Cohort:
     return d
 
 
+def limits_only(c: Cohort, topic: str) -> Cohort:
+    """Keep the topic's firm limits as hard constraints but drop its *preference* cost:
+    the optimiser still never breaks a dealbreaker, but no longer pulls similar students
+    together on this topic beyond what dealbreakers require."""
+    t = TOPIC_INDEX[topic]
+    d = c.subset(np.arange(c.n))
+    d.pref[:, t] = d.acc[:, t]
+    d.weight[:, t] = 1
+    return d
+
+
 def soften_firm(c: Cohort, topic: str) -> Cohort:
     """Keep the topic as a preference but remove its firm-limit option."""
     t = TOPIC_INDEX[topic]

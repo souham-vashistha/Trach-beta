@@ -44,13 +44,13 @@ from dataclasses import dataclass, field
 
 from ..model import TOPICS, TOPIC_INDEX
 
-INSTRUMENT_VERSION = "1.0.0"
+INSTRUMENT_VERSION = "1.1.0"   # 1.1: story order (one day, topic by topic), dashes, wording
 NOT_SURE = None                     # answer value for "Not sure" / "No preference"
 NOT_SURE_LABEL = "Not sure"
 
 INTRO = ("There are no right answers here. Your answers become the starting point for your "
          "room's house rules. If you describe a tidier or quieter version of yourself, you'll be "
-         "matched with someone who expects that person - so describe a normal week, not a good one.")
+         "matched with someone who expects that person – so describe a normal week, not a good one.")
 
 # Estimated seconds per screen (reading + answering on a low-end phone). Tuned to be
 # conservative; replace with measured medians after the first cognitive interviews.
@@ -59,7 +59,20 @@ SECONDS = {
     "bws": 12.0, "flex": 9.0, "confirm": 8.0, "sociability": 6.0, "conflict_style": 8.0,
     "interests": 10.0,
 }
-FIXED_SECONDS = 20.0 + 30.0         # intro screen + completion summary review
+INTRO_SECONDS, REVIEW_SECONDS = 20.0, 30.0
+FIXED_SECONDS = INTRO_SECONDS + REVIEW_SECONDS      # intro screen + completion summary review
+
+# The survey walks through one day, topic by topic (behaviour -> tolerance -> promise per
+# topic); each scene line belongs to that time of day. A final "bedtime" chapter holds the
+# best-worst screens and the profile items. Chapters mark progress only.
+STORY: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("morning", ("early_alarm",)),
+    ("afternoon", ("clutter", "borrowing", "food")),
+    ("evening", ("guests", "in_room_audio")),
+    ("night", ("late_activity", "fan_ac")),
+)
+STORY_ORDER = tuple(k for _, ks in STORY for k in ks)
+CHAPTERS = tuple(c for c, _ in STORY) + ("bedtime",)
 
 
 @dataclass(frozen=True)
@@ -105,7 +118,7 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
         ("22:30 or earlier", "Between 22:30 and 23:30", "Between 23:30 and 00:30",
          "Between 00:30 and 01:30", "After 01:30"),
         "If a roommate's light or screen is on until...",
-        ("22:30", "23:30", "00:30", "01:30", "later"),
+        ("22:30", "23:30", "00:30", "01:30", "after 01:30"),
         "If your room agreed on {norm}, could you reliably do that?",
         ("be done by 22:30", "be done by 23:30", "be done by 00:30", "be done by 01:30", "stay up past 01:30"),
         ("lights-off by 22:30", "lights-off by 23:30", "lights-off by 00:30", "lights-off by 01:30",
@@ -132,8 +145,8 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
     TopicContent(
         "in_room_audio",
         "Evening in the room: a call from home, a match on, a playlist.",
-        "Calls, music or videos out loud in the room (not on earphones) - how often?",
-        ("Never - always earphones", "Rarely - a couple of times a month", "Some evenings - about twice a week",
+        "Calls, music or videos out loud in the room (not on earphones) – how often?",
+        ("Never – always earphones", "Rarely – a couple of times a month", "Some evenings – about twice a week",
          "Most evenings", "Much of the day"),
         "If your roommates (together) have calls, music or videos out loud...",
         ("never", "twice a month", "twice a week", "most evenings", "much of the day"),
@@ -149,7 +162,7 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
         "guests",
         "A friend from another block messages: 'Coming over?'",
         "How often would friends drop by your room?",
-        ("Never - I'd meet them elsewhere", "About once a month", "About once a week",
+        ("Never – I'd meet them elsewhere", "About once a month", "About once a week",
          "Several times a week", "Most days"),
         "If your roommates' friends (together) drop by...",
         ("never", "monthly", "weekly", "several a week", "daily"),
@@ -181,7 +194,7 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
         "food",
         "Your parcel from home just arrived.",
         "What food do you usually keep or eat in your room?",
-        ("None - I eat in the mess or outside", "Packaged snacks only", "Home-cooked vegetarian food too",
+        ("None – I eat in the mess or outside", "Packaged snacks only", "Home-cooked vegetarian food too",
          "Non-veg or eggs too"),
         "If a roommate keeps or eats in the room...",
         ("no food", "packaged snacks", "veg food", "non-veg or eggs"),
@@ -196,8 +209,8 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
         "borrowing",
         "Your phone is at 3% and your charger is in your bag in class.",
         "When you need something small (charger, bucket, pen) and your roommate has one, you usually...",
-        ("Use my own - I wouldn't use theirs", "Always ask first", "Ask first only for bigger things",
-         "Just use it - we share freely"),
+        ("Use my own – I wouldn't use theirs", "Always ask first", "Ask first only for bigger things",
+         "Just use it – we share freely"),
         "If a roommate uses your things and...",
         ("never uses them", "always asks", "asks for big things", "just uses them"),
         "If your room agreed on {norm}, could you reliably do that?",
@@ -215,12 +228,12 @@ CONTENT: dict[str, TopicContent] = {c.key: c for c in (
         "If the room settles on a setting that isn't yours, you could still sleep fine with...",
         ("off", "low", "medium", "high", "max"),
         self_phrase=("fan/AC off", "fan/AC on low", "fan/AC on medium", "fan/AC on high", "fan/AC on max"),
-        shared_tol_opts=("One step from my setting", "Up to two steps away", "Anything - three or more steps is fine"),
+        shared_tol_opts=("One step from my setting", "Up to two steps away", "Anything – three or more steps is fine"),
     ),
 )}
 
-BWS_PROMPT = "If it went badly with a roommate, which of these would bother you MOST? And which LEAST?"
-BWS_TIEBREAK_PROMPT = "One more: of these, which would bother you MOST? And which LEAST?"
+BWS_PROMPT = "If it went badly with a roommate, which of these would bother you most? And which least?"
+BWS_TIEBREAK_PROMPT = "One more: of these, which would bother you most? And which least?"
 BWS_LABELS = {
     "late_activity": "Lights and screens on late at night",
     "early_alarm": "Early alarms and getting ready",
@@ -245,6 +258,7 @@ INTERESTS = ("anime", "cricket", "football", "gaming", "books", "music", "movies
 def check_content() -> None:
     """Every option list matches its topic's levels (run in the tests)."""
     assert set(CONTENT) == {t.key for t in TOPICS}
+    assert sorted(STORY_ORDER) == sorted(CONTENT), "every topic appears once in the story"
     for t in TOPICS:
         c = CONTENT[t.key]
         L = t.n_levels
@@ -287,8 +301,8 @@ def flex_item(key: str, behaviour: int, norm: int) -> Item:
     """Options: every level from the student's own down to 0; the own level reads
     'not reliably', so 'I can't change this' is one equal-weight option among others."""
     c = CONTENT[key]
-    opts = tuple(Option(lv, f"Yes - I could reliably {c.flex_opts[lv]}") for lv in range(behaviour - 1, -1, -1))
-    opts = (Option(behaviour, f"Not reliably - I'd stay at '{c.behaviour_opts[behaviour]}'"),) + opts
+    opts = tuple(Option(lv, f"Yes – I could reliably {c.flex_opts[lv]}") for lv in range(behaviour - 1, -1, -1))
+    opts = (Option(behaviour, f"Not reliably – I'd stay at '{c.behaviour_opts[behaviour]}'"),) + opts
     return Item(f"flex:{key}", "flex", c.flex_q.format(norm=c.norm_phrase[norm]),
                 opts + (Option(NOT_SURE, NOT_SURE_LABEL),), key, "", SECONDS["flex"],
                 {"behaviour": behaviour, "norm": norm})
@@ -303,7 +317,7 @@ def bws_item(item_id: str, block: tuple[str, ...], tiebreak: bool = False) -> It
 def firm_resolve_item(firm: tuple[str, ...], budget: int) -> Item:
     prompt = (f"You've marked something as 'not OK for me' in {len(firm)} topics. To keep good matches "
               f"possible, pick the {budget} that matter most. For the others we'll record "
-              "'I'd rather not, but OK' - they still count, just not as a hard limit.")
+              "'I'd rather not, but OK' – they still count, just not as a hard limit.")
     return Item("firm_resolve", "firm_resolve", prompt,
                 tuple(Option(k, TOPICS[TOPIC_INDEX[k]].label) for k in firm), None, "",
                 SECONDS["firm_resolve"], {"firm": firm, "budget": budget})
