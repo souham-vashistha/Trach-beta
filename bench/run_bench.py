@@ -350,8 +350,9 @@ def main():
         res["exploration"] = exploration()
     res["power"] = power()
     res["wall_seconds"] = round(time.perf_counter() - t0, 1)
-    OUT.write_text(json.dumps(res, indent=2, default=lambda o: o if not isinstance(o, np.generic) else o.item()))
-    print("wrote", OUT)
+    out = OUT.with_name("results_quick.json") if a.quick else OUT   # never overwrite published numbers
+    out.write_text(json.dumps(res, indent=2, default=lambda o: o if not isinstance(o, np.generic) else o.item()))
+    print("wrote", out)
 
 
 if __name__ == "__main__":

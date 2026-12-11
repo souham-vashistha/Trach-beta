@@ -8,37 +8,44 @@
 
 ## The direction on one page
 
-**Build towards a measurement-first, warden-controlled placement system that proves its value with a randomised trial, and that gets better every intake.** In priority order:
+**Build towards a measurement-first, warden-controlled placement system that corrects itself after move-in, proves its value with a randomised trial, and learns from that trial.**
 
-1. **Win on measurement, not on algorithms.**
+The simulations in §12.9–12.10 changed the order of priorities in an earlier draft of this summary. The ranking below follows the evidence.
+
+1. **Win on measurement, not on algorithms.** This is where most of the achievable gain is.
+   - In the simulated world, giving the engine perfectly known severities gained nothing. Giving it *honest answers* roughly halved recurring disruption (§12.9).
+   - The costliest single error is students describing a tidier, quieter version of themselves (§12.9, value of information).
    - Ask three things per room topic: what the student *does*, what they *accept*, and what they *can change*. Anchor answers to clock times and frequencies.
-   - Get importance from best–worst trade-off questions, not sliders.
-   - Give each student a **budget of 3 firm limits**.
+   - Give each student a **budget of 3 firm limits**, and count a strict fan/AC answer against it.
    - Turn stated changes into the roommate agreement, so they are promises, not cheap talk.
-   - Validate items (cognitive interviews, test–retest) before any real placement. *(§4)*
-2. **Score rooms, not pairs.** Treat each room as a negotiation over house rules, and model load that adds up (guests, noise). The maths shows exactly when a triple needs a joint check (§5.4). In testing, a sum-of-pairs model put 75 of 249 triple-room students past a firm limit (§12.4). *(§5)*
-3. **Optimise the whole hostel.**
-   - Coverage first, then friction with a mild fairness penalty: +0.9% total friction, worst-off student's burden −33%.
-   - Exact pair scoring, shortlisted triples (16–32 candidates per student measurably lose nothing).
-   - LP-based MIP (HiGHS) with a certified optimality gap. CP-SAT was ~30% off the optimum on the same problem. *(§6–7)*
-4. **Wardens decide; the system drafts.**
+   - The survey takes ~6 minutes (§4.7). Validate it with cognitive interviews and test–retest before any real placement. *(§4)*
+2. **Correct the match after move-in. This is the second-biggest lever.**
+   - At the **week-2 check-in**, each student privately reports what their roommate actually does. That roommate report is the one source that undoes self-flattering answers.
+   - Rooms then **re-agree their house rules** with the corrected information.
+   - A **swap exchange** moves students who are still past a firm limit.
+   - In simulation, re-agreement alone did more than any change to the matching algorithm (§12.9). *(§11)*
+3. **Score rooms, not pairs, and plan for misreporting.**
+   - Treat each room as a negotiation over house rules, and model load that adds up (guests, noise). A sum-of-pairs model put students in triples past a firm limit (§12.4).
+   - The optimiser packs students right up to their *reported* limits, so small reporting errors become real dealbreaker crossings (§12.6).
+   - **Robust scoring** (rooms are scored under plausible "what they really meant" versions of the answers) reduces those crossings at almost no cost. It is on by default. *(§5)*
+4. **Optimise the whole hostel; this part is solved.**
+   - Coverage first, then friction with a mild fairness penalty (§12.5b).
+   - Exact pair scoring, and shortlisted triples that lose nothing measurable (§12.2–12.3).
+   - An LP-based MIP solver (HiGHS) with a certified optimality gap; CP-SAT was ~30% worse (§12.1).
+   - Don't spend more engineering here until real data says otherwise. *(§6–7)*
+5. **Wardens decide; the system drafts.**
    - An exception queue with one reason per unplaced student.
    - Live validation of manual edits.
-   - Locked rooms and reruns that don't reshuffle everything.
+   - Locked rooms, and reruns that don't reshuffle everything.
    - Override reasons captured as data. *(§8)*
-5. **Instrument the learning loop from day one.**
-   - Log everything.
-   - Pick randomly among near-equal drafts: costs ~0.02% friction, makes 17% of rooms learnable.
-   - Week-2 pulse and week-6 outcome.
-   - Machine learning only after ~1,000 rooms with outcomes, and only if it beats the rules prospectively. *(§9, §11)*
-6. **Prove it before you sell "AI matching".**
-   - A pool-split randomised trial against the college's current process.
-   - About 470 rooms per arm, so 2–3 colleges.
-   - Pre-registered.
-   - **Kill criterion:** if a 10-question plain survey does as well, sell the workflow and drop the matching premium. *(§10, §15)*
+6. **Prove it with a trial, then learn from the trial's control arm.**
+   - A pool-split randomised trial against the college's current process: ~470 rooms per arm (2–3 colleges), pre-registered.
+   - The control arm's outcomes are also the best data for learning severities. They contain rooms the engine would never choose (§12.9). Randomising among near-equal drafts adds much less.
+   - Learn severities only once that data exists. One intake of the engine's own placements is not enough (§12.9).
+   - **Kill criterion:** if a 10-question plain survey does as well, sell the workflow and drop the matching premium. *(§9–10, §15)*
 7. **Non-negotiable guardrails.**
    - No identity or mental-health inputs.
-   - Audit for segregation against random assignment, especially via food or diet.
+   - A segregation audit against random placement (food/diet especially).
    - DPDP-compliant consent.
    - A staff-only path for accommodations. *(§13)*
 
@@ -48,13 +55,16 @@
 - Showing students a compatibility percentage.
 - Chat or social features before move-in.
 - Building a housing ERP.
-- ML before outcome data exists.
+- ML before trial outcome data exists.
+- More solver work.
 - Promising safety or good conduct.
 
-**Why this is the optimal direction, not just a good one:**
+**Why this is the optimal direction, not just a good one.** Two things limit match quality, and the optimiser is neither:
 
-- The binding constraint on match quality is the accuracy of what students tell you, not solver power. On realistic hostel sizes the optimiser is already provably within 0.1% of the best assignment, and shortlisting costs nothing measurable.
-- So every marginal hour should go into the instrument, the warden workflow and the outcome loop. The trial tells you whether matching itself is worth a premium.
+1. **How truthfully students describe themselves.** Fix this with survey design, roommate reports and commitments.
+2. **Whether rooms adapt once the truth is known.** Fix this with week-2 re-agreement and swaps.
+
+Solving the hostel is already provably near-optimal and takes seconds. So every marginal hour goes into the survey, the week-2 loop and the warden workflow. The trial then decides whether matching itself is worth a premium.
 
 ---
 
@@ -196,6 +206,16 @@ Topics are chosen because they *happen in the room and affect the other person*.
 
 Self-rated importance sliders inflate everything to "very important". Instead the student sees 6–8 small sets of four topics: *"Which of these would bother you most? Least?"* A balanced incomplete block design over 8 topics needs about 6 screens. The resulting scores are bucketed into **three tiers (×1, ×2, ×4)**. Coarse tiers are deliberate: precise enough to tell "mildly annoying" from "ruins my sleep", too coarse to pretend to more. Firm-limit topics are automatically top tier. (Louviere, Flynn & Marley, *Best–Worst Scaling*, CUP 2015.)
 
+**What the survey engine showed (§4.7):**
+
+- A perfectly balanced 6-screen design for 8 topics in blocks of 4 does not exist; exhaustive search proves it. The best design shows every topic 3 times and every pair at least once.
+- Six screens rarely settle tier boundaries on their own, so up to 2 short **tie-break screens** show only the unresolved topics (~1 extra screen per student).
+- Scoring uses the pairwise preferences each screen implies, not raw best-minus-worst counts. Counts mis-rank topics under an unbalanced design even with perfect answers.
+- With realistic answer noise, tiers still match a student's true tiers only about three times in four.
+- BWS is relative within a student, so it cannot tell "everything matters to me" from "nothing does".
+
+Treat importance tiers as a **soft signal**. Firm limits (absolute) carry the hard weight.
+
 ### 4.4 Honesty by design: a mechanism-design view
 
 Every student answers strategically to some extent. We design so that honest answers are the best strategy:
@@ -209,7 +229,8 @@ Every student answers strategically to some extent. We design so that honest ans
 
 ### 4.5 Adaptive, short, story-shaped
 
-- **Adaptive branching.** Flexibility questions are asked only when the student's behaviour would exceed someone's common tolerance (estimated from the cohort so far). Average length target: **≤ 10 minutes, ~35 taps**.
+- **Adaptive branching, used sparingly.** The first design asked flexibility questions only when a student's behaviour exceeded a typical tolerance. Measured, that gating saved ~20 seconds and made placements ~7% worse on true burden, because 99% of students got at least one flexibility question anyway. **Ask flexibility whenever the behaviour could affect a roommate.** Measured length is **~6 minutes, ~47 taps** (§4.7). The earlier "~35 taps" target was not achievable: behaviour, tolerance and best–worst screens alone need ~28.
+- **Tolerance as a two-handle ruler.** Show the topic's levels once. One handle marks "fine up to", the other "OK up to", and everything beyond is shaded "not OK for me". The second handle starts at "no limit", so a firm limit takes a deliberate drag. It takes 2–3 taps, and contradictions like "fine at 01:30 but not OK at 00:30" are impossible to enter. A per-level three-way choice would cost 4–5 taps per topic.
 - **Story as wrapper, not as measurement.** The day-in-the-dorm story is the frame. Each scene ends in one **anchored behavioural item** with options of equal visual weight. Scenes never ask "what would you do" in hypotheticals where the honest answer is unknowable; they ask what you usually do, then what you'd accept.
 - **Anchoring vignettes** for the few unavoidably subjective items (e.g. "how tidy"): students rate two fixed vignettes ("Arjun leaves clothes on the chair for 2–3 days") so we can calibrate each student's personal scale (King, Murray, Salomon & Tandon, *APSR* 2004).
 - **Personality** (Big Five, BFI-2 facets) inspires scenes, especially for conflict style ("raises things directly / hints / avoids"), guest notice and borrowing. Conflict style is **not** a matching input in v1. It drives the agreement prompts and check-in priority (§11). The evidence for trait matching is mixed; we treat it as a hypothesis to test offline (§9), not as a matching input.
@@ -224,6 +245,20 @@ Every student answers strategically to some extent. We design so that honest ans
 | Story vs. plain survey | Randomise students to story vs. plain-language version, same engine | Compare completion, unknown rate, reliability and later predictive validity. Pick on data, not delight |
 | Differential item functioning | Check item behaviour across language version, gender hostel, school board, home region | Flag items whose meaning shifts |
 | Predictive validity (post-beta) | Do stated behaviours predict roommate-reported behaviour at week 6? | Per-topic agreement; low-validity topics lose weight or get rewritten |
+
+### 4.7 What the survey engine measured (simulated respondents)
+
+The survey is built as an engine (`trach/instrument/`): items as data, best–worst design and scoring, an adaptive session with the firm-limit budget and consistency checks, and a completion-screen summary. It was run on 500 simulated respondents whose true answers are known (`bench/instrument_bench.py`). Headline results:
+
+| Measure | Result |
+|---|---|
+| Length | ~6 min, ~29 screens, ~47 taps |
+| Usual behaviour recovered, realistic noise | exact 72–80%, within one level 99–100% |
+| Firm limit present/absent correct | 96–100% |
+| Importance tiers vs. perfect-answer tiers | ~74% |
+| Rooms crossing a *true* firm limit when placed on realistic answers | ~17% (0% with exact answers) |
+
+The last row is the most important number in this document. A survey that is ~75–100% accurate item by item still produces a placement where roughly one room in six crosses a real dealbreaker. The optimiser exploits every reported limit to the full. That is why §5.6 (robust scoring) and §11 (week-2 correction) exist, and why survey quality is priority #1.
 
 **Languages:** English + Hindi at launch, then regional languages by partner demand; forward translation, back translation and cognitive interviews per language. **Accessibility:** WCAG 2.2 AA, screen-reader-tested, works on low-end Android over 3G.
 
@@ -274,7 +309,15 @@ Triples carry a social risk that pairs don't: two similar people bond and the th
 - **Unknown behaviour** is imputed twice: conservatively (cohort 80th percentile) and optimistically (20th percentile).
   - If the room works either way, it is fine, with a small **risk penalty** per unknown.
   - If it works only under the optimistic reading, it is flagged **"needs staff review"** with a large penalty. It is used only when nothing else works, and always visible.
-- **Robustness to misreporting** is audited per draft: perturb answers by ±1 level at realistic rates and count how many rooms would cross a firm limit (§12.6). Rooms that break under small noise are surfaced to wardens as fragile.
+- **Robust scoring (plan for misreporting).** Each room is also scored under several plausible "what they really meant" versions of the answers, drawn from a reporting-error prior:
+  - behaviour one level more disruptive than reported;
+  - small random slips;
+  - over-claimed flexibility;
+  - commitments that aren't kept.
+
+  The room's cost blends in the expected cost over those versions, and a version that crosses a firm limit is charged heavily. Rooms that only work if everyone answered exactly right become expensive, so the optimiser stops packing students against their reported limits. Measured (§12.6, §12.9): fewer students end up past a true firm limit, at very little cost. It is on by default.
+- **The prior is learnable.** Week-2 roommate reports (§11) measure, per topic, how far students' self-reports sit from what their roommates observe. That updates the reporting-error prior for the next intake. Learning severities, by contrast, needs trial data (§9).
+- **Fragile rooms are flagged for wardens:** rooms that cross a firm limit in many sampled versions.
 
 ### 5.7 What the score is not
 
@@ -410,7 +453,8 @@ Its agreement draft for the students reads "Lights and activity late at night: a
 | Stage | Model | When |
 |---|---|---|
 | 0 | Rules in this document (expert prior) | Beta |
-| 1 | **Calibrate the rules**: per-topic severity and channel factors fit to outcomes; drop topics with no predictive value | After ~1,000 rooms with outcomes |
+| 0.5 | **Learn the reporting-error prior** from week-2 roommate reports (per topic: how far self-reports sit from what roommates observe); feeds robust scoring (§5.6) | From the first intake |
+| 1 | **Calibrate the rules**: per-channel severity, change and isolation factors fit to outcomes (`trach/learn/calibrate.py`: monotone logistic, room-cluster bootstrap); drop topics with no predictive value | After the trial's first intake, **trained on both arms** (§9.6) |
 | 2 | **Directed outcome model**: P(student *i* reports recurring disruption in channel *c* \| own answers, roommates' answers, norms), with monotonic constraints (more mismatch never lowers risk), hierarchical by college | After several thousand rooms across ≥ 3 colleges |
 | 3 | Objective uses calibrated risk: $\sum_i \varphi(\hat p_i)$; firm limits stay hard constraints regardless of model | Only after it beats stage 1 in a prospective test |
 
@@ -434,7 +478,9 @@ If the engine always picks the single best draft, every outcome we observe comes
 2. Generate $K$ (e.g. 5) **diverse near-optimal drafts**, each within $(1+\varepsilon)C^*$ of the optimum (ε = 2%) and each differing from the others by at least 5% of rooms.
 3. Pick one uniformly at random and log it. Each room's propensity = the share of the K drafts that contain it.
 
-Cost: at most ε extra friction by our own rules, which are themselves uncertain to more than ε. Measured (§12.7): five drafts all within **0.02%** of the optimum, yet **17.5% of rooms vary** between them. There are many near-equivalent assignments, so exploration is almost free. Benefit: outcome data with variation the rules didn't fully control, enabling **inverse-propensity and doubly-robust estimates** (Dudík, Langford & Li, ICML 2011) of how alternative rules would have performed. §12.7 measures how much variation this buys.
+Cost: at most ε extra friction by our own rules, which are themselves uncertain to more than ε. Measured (§12.7): five drafts all within **0.02%** of the optimum, yet **17.5% of rooms vary** between them. There are many near-equivalent assignments, so exploration is almost free. Benefit: outcome data with variation the rules didn't fully control, enabling **inverse-propensity and doubly-robust estimates** (Dudík, Langford & Li, ICML 2011) of how alternative rules would have performed.
+
+**But it buys less than you'd hope** (§12.9). Near-equivalent drafts are near-equivalent *in the features that matter*, so they add little information about severities. Keep logged randomisation for honest off-policy evaluation of small changes. The trial's control arm is the main source of learning signal (§9.6).
 
 ### 9.4 Offline evaluation discipline
 
@@ -442,6 +488,16 @@ Cost: at most ε extra friction by our own rules, which are themselves uncertain
 - Report calibration, not just AUC.
 - Report per-subgroup error (§13.3).
 - Compare against the current ruleset *and* against random-within-firm-limits.
+
+### 9.6 What the simulated world says about learning (§12.9)
+
+1. **Calibrating severities from one intake of the engine's own placements doesn't help, and can hurt.**
+   - The engine avoids exactly the rooms that would reveal severities.
+   - With a few hundred noisy, partly missing outcomes, the fitted weights are unstable.
+   - Even *perfectly* known severities barely change outcomes, because a rich pool lets the optimiser avoid most trade-offs altogether.
+2. **The trial's control arm is the best training data.** Random-ish placement produces the high-friction rooms the engine never chooses. Calibration trained on a pool-split intake recovers the true severities far better than calibration on the engine's own placements.
+3. **The gain from learning is small next to measurement and the week-2 loop.** Sequence the roadmap accordingly. Severities matter more in *scarce* pools (small hostels, many firm limits), so re-check this with real data.
+4. **Non-response is outcome-dependent.** Unhappy students answer less, and nothing here corrects that. Chase follow-ups equally in both arms (§10.4), and treat the calibration as biased toward the responders.
 
 ### 9.5 Release process (model governance)
 
@@ -482,9 +538,19 @@ Detecting a drop from 30% to 22% of rooms with recurring disruption (α = 0.05, 
 Research says roommates adapt, and communication and responsiveness predict relationship quality. The match is the start; the product continues.
 
 1. **Agreement (week 1)**: auto-drafted from the room's norms and each person's commitments, edited and accepted together in the app. Two minutes; it turns the matching output into a conversation.
-2. **Week-2 pulse**: four private questions; rooms with conflict-avoiders and open issues are prioritised for a warden or RA check-in.
+2. **Week-2 pulse and re-agreement: the most valuable step after the match itself.**
+   - Each student privately answers four questions about how the room is going, plus **what their roommate actually does** on the topics in their agreement.
+   - Roommate-reported behaviour corrects self-flattering answers. Self-reports can't, because the student who idealised is also the one answering.
+   - The room's house rules are then **re-proposed** from the corrected profiles and re-accepted in the app.
+   - Rooms with conflict-avoiders and open issues are prioritised for a warden or RA check-in.
+   - In simulation, re-agreement cut recurring disruption and firm-limit crossings more than any change to the matching algorithm (§12.9).
+   - Roommate reports are shown to staff and the engine only, never to the roommate, and only as topic-level corrections, never verbatim.
 3. **"Something's wrong" button**: private, routes to housing staff with a mediation script. Safety and serious concerns bypass matching entirely and go straight to staff, with crisis resources shown.
-4. **Swap exchange**: students wanting to move enter a pool; the engine finds **swap cycles** (A→B's bed, B→C's, C→A's) that improve everyone involved without crossing anyone's firm limit, including the roommates who stay. Wardens approve. This converts the exchange-stability audit (§6.3) into a feature.
+4. **Swap exchange** (`trach/ops.py`):
+   - Students wanting to move, plus volunteers, enter a pool. The engine finds **swap cycles** (A→B's bed, B→C's, C→A's) using the *corrected* week-2 profiles.
+   - Every requester who moves must gain, and volunteers must not lose. Roommates who stay must not be made worse off, and no room may cross a firm limit.
+   - Disjoint cycles are chosen with a MIP: first the most requesters helped, then the largest total gain. Wardens approve.
+   - In simulation it helped about a third of requesters, and mostly removed firm-limit crossings that re-agreement couldn't fix (§12.9). It's a complement to re-agreement, not a substitute.
 5. **Week-6 outcome survey**: the north-star measurement.
 
 ---
@@ -670,8 +736,8 @@ Encryption in transit and at rest; SSO/OTP; least privilege; quarterly access re
 | Phase | Duration | Deliverables | Exit criteria |
 |---|---|---|---|
 | **0. Foundations** (now) | 4–6 wks | Reference engine ✔, instrument v0 (EN/HI), cognitive interviews (n≈25), warden console prototype on fictional students, DPIA draft | Items pass comprehension bar; wardens complete a mock placement unaided in < 1 hour |
-| **1. Shadow pilot** | 1 intake, 1 college | Run alongside the existing process; wardens compare | ≥ 90% of suggestions placeable; staff time not higher; override reasons understood |
-| **2. Randomised trial** | 1–2 intakes, 2–3 colleges | Pool-split RCT, pre-registered; agreement + pulses + swap exchange | Pre-registered effect on recurring disruption, no guardrail regression. Else simplify or stop |
+| **1. Shadow pilot** | 1 intake, 1 college | Run alongside the existing process; wardens compare. **Run the week-2 pulse with roommate reports in both groups**: it measures how far self-reports sit from reality per topic, which is the input robust scoring and survey revisions need most | ≥ 90% of suggestions placeable; staff time not higher; override reasons understood; per-topic self-vs-roommate gap measured |
+| **2. Randomised trial** | 1–2 intakes, 2–3 colleges | Pool-split RCT, pre-registered; agreement + week-2 re-agreement + swap exchange **in both arms** (so the trial isolates the value of matching); stage-1 calibration trained on both arms afterwards | Pre-registered effect on recurring disruption, no guardrail regression. Else simplify or stop |
 | **3. Learn and scale** | ongoing | Stage-1 calibration, then stage-2 model through §9.5; ERP integrations; regional languages | Each model version beats its predecessor prospectively |
 
 **Team for phases 0–2 (≈6):**
@@ -689,7 +755,7 @@ Encryption in transit and at rest; SSO/OTP; least privilege; quarterly access re
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Students idealise themselves | High | High | Anchored items, public commitments, test–retest, predictive-validity checks per topic |
+| **Students idealise themselves: the top risk.** In simulation it costs more than every other error source, and the optimiser turns small misreports into real dealbreaker crossings (§12.6, §12.9) | High | High | Anchored items; public commitments; robust scoring with a learned reporting-error prior; week-2 roommate reports and re-agreement; swap exchange; test–retest and predictive-validity checks per topic |
 | Everyone marks everything firm | High without budget | High | Firm-limit budget; staff path for genuine needs |
 | Matching rebuilds caste/region enclaves via proxies | Medium | Severe | No identity inputs; segregation audit vs. random; constraints if needed |
 | Shortlisting strands hard-to-match students | Medium | High | Keep all options for small lists; widening; exhaustive regression tests; subgroup coverage report |
