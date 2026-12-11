@@ -105,7 +105,7 @@ def _greedy(cand, n, rooms_by_size, lb):
 
 
 def _solve_highs(n, cand, rooms_by_size, locked, fairness, time_limit, forbid, max_cost,
-                 rel_gap: float = 1e-3) -> SolveResult:
+                 rel_gap: float = 1e-3, single_stage: bool = True) -> SolveResult:
     """LP-based branch-and-bound (HiGHS), warm-started from a greedy packing and then
     from each previous stage. Set packing has a tight LP relaxation, so the dual bound
     certifies how far the answer can be from optimal (for this candidate set)."""
@@ -173,7 +173,33 @@ def _solve_highs(n, cand, rooms_by_size, locked, fairness, time_limit, forbid, m
     # Trivial upper bound on coverage: every student, or every bed. If greedy reaches it,
     # coverage is proven optimal and the stage-1 MIP is skipped.
     upper = min(n, sum(sz * cap for sz, cap in rooms_by_size.items()))
-    if int(size @ warm) >= upper and not forbid and max_cost is None:
+    plain = not forbid and max_cost is None and fairness != "minimax"
+    obj = cost * 64 - np.minimum(cand["interest"], 63)
+    if plain and single_stage:
+        # One solve instead of two: friction minus a per-bed reward larger than any room's
+        # cost per bed. If the answer fills every bed it can (the trivial upper bound), it is
+        # exactly the lexicographic optimum (coverage is maximal, and among full-coverage
+        # solutions the objective differs by friction only). Otherwise fall back to stages.
+        P = float(np.ceil((obj / size).max())) + 64.0
+        h.changeColsCost(m, all_idx, obj - P * size)
+        h.setOptionValue("mip_rel_gap", 0.0)
+        h.setOptionValue("mip_abs_gap", float(rel_gap * max(1.0, obj @ warm)))
+        x0, t0 = run(warm)
+        h.setOptionValue("mip_rel_gap", float(rel_gap))
+        h.setOptionValue("mip_abs_gap", 1e-6)
+        if int(size @ x0) >= upper:
+            info = h.getInfo()
+            chosen = np.flatnonzero(x0 > 0.5)
+            times["single_stage"] = t0
+            bound = (info.mip_dual_bound + P * upper) / 64.0
+            return SolveResult([members[g] for g in chosen], chosen, int(size @ x0),
+                               int(cand["cost"][chosen].sum()), bound,
+                               h.modelStatusToString(h.getModelStatus()), times,
+                               float(cand["maxb"][chosen].max()) if chosen.size else 0.0)
+        h.changeColsCost(m, all_idx, (-size).astype(float))
+        times["single_stage_fallback"] = t0
+        warm = x0
+    if int(size @ warm) >= upper and plain:
         x1, times["coverage"] = warm, 0.0
     else:
         x1, times["coverage"] = run(warm)
@@ -202,7 +228,6 @@ def _solve_highs(n, cand, rooms_by_size, locked, fairness, time_limit, forbid, m
         x1 = best_x
         times["minimax"] = time.perf_counter() - t0
 
-    obj = cost * 64 - np.minimum(cand["interest"], 63)
     h.changeColsCost(m, all_idx, obj)
     x3, times["friction"] = run(x1)
     info = h.getInfo()
