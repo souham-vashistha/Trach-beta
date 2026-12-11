@@ -515,7 +515,14 @@ Cost: at most ε extra friction by our own rules, which are themselves uncertain
    - An earlier draft claimed severities matter more in *scarce* pools. The simulation says the opposite (§12.13). In a small hostel with many firm limits, plugging even the *true* severities into the scoring weights raised disruption by 1.9 points and moved more students past real dealbreakers. The optimiser trades comfort in one channel for rooms closer to a misreported limit in another.
    - Robust scoring helped in every pool, cutting students past a true firm limit by about a third.
    - **Rule:** don't copy outcome coefficients into burden weights. Learn a model of the *outcome itself*, including dealbreaker risk under misreporting. Adopt it only if it beats robust rules v1 prospectively (§9.5).
-4. **Non-response is outcome-dependent.** Unhappy students answer less, and nothing here corrects that. Chase follow-ups equally in both arms (§10.4), and treat the calibration as biased toward the responders.
+4. **Non-response is outcome-dependent, and it dominates everything else.** Unhappy students answer less. In the off-policy test (§12.12), every estimator underestimated true disruption by ~3 points, *even for a small change with 92% overlap*. That's larger than the ~1-point differences between rulesets worth detecting.
+   - Even a randomised trial with identical follow-up effort in both arms only **attenuates** the bias; it does not cancel it. The bias grows with the disruption rate, so the worse arm loses more unhappy respondents. In simulation the trial understated a true 24-point effect by ~2.6 points (`bench/nonresponse_bench.py`). That's conservative, and acceptable for proving value, but not zero.
+   - Weighting week-6 responders by week-2 pulse status (`trach/learn/nonresponse.py`) removed only a little of it in simulation (effect bias −2.6 → −2.0). In the simulated world, week-2 and week-6 outcomes are independent draws given the room. Real room problems persist, so measure how much it helps in the pilot.
+   - Worst-case bounds were ~24 points wide, which is uninformative.
+   - **The real fix is operational: get unhappy students to answer.** Use phone-first micro-surveys and reminders. Have an RA follow up *in person* with every room the week-2 pulse flags. Track response rate by week-2 status as a first-class metric (§1 guardrails).
+5. **Off-policy evaluation is for small changes only, and only with the doubly-robust estimator.**
+   - For a *global* change (robust scoring), only 25% of logged students had any chance of the new ruleset's room. Plain inverse weighting then collapsed (−9.5 points); doubly robust held (−1.1).
+   - **Rule:** use logged randomisation and doubly-robust off-policy estimates to *screen* candidate changes and to catch regressions. Ship a change only after a prospective A/B against the current ruleset.
 
 ### 9.5 Release process (model governance)
 
