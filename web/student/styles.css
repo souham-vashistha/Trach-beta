@@ -63,18 +63,18 @@ button { cursor: pointer; }
 .day {
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
-  padding: 0.5rem 0 0.625rem;
+  padding: 0.375rem 0 0.5rem;
   margin: 0 -1.25rem;
   padding-left: 1.25rem; padding-right: 1.25rem;
 }
 @media (min-height: 560px) { .day { position: sticky; top: 0; z-index: 5; } }
 .day-top { display: flex; align-items: center; gap: 0.625rem; min-height: 3rem; }
 .back {
-  display: inline-flex; align-items: center; gap: 0.125rem;
-  min-height: 44px; min-width: 44px; padding: 0 0.5rem 0 0.125rem; margin-left: -0.375rem;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-height: 44px; min-width: 44px; padding: 0; margin-left: -0.625rem;
   border: 0; background: none; color: var(--accent); font-weight: 600; border-radius: 8px;
 }
-.back .ic { width: 22px; height: 22px; }
+.back .ic { width: 26px; height: 26px; }
 .room-mini { flex: none; display: block; }
 .day-text { min-width: 0; flex: 1; }
 .chapter { font-weight: 650; line-height: 1.25; }
@@ -89,22 +89,15 @@ button { cursor: pointer; }
 .ic { width: 24px; height: 24px; flex: none; }
 .ic-s { width: 14px; height: 14px; }
 
-.unlock { display: none; }
-.unlock.show {
-  display: flex; align-items: center; gap: 0.5rem;
-  margin-top: 0.75rem; padding: 0.5rem 0.75rem;
-  background: var(--accent-tint); color: var(--accent); border-radius: 10px;
-  font-weight: 600; font-size: 0.9375rem;
-  animation: slide-in 0.35s ease both;
-}
-.unlock .ic { width: 20px; height: 20px; }
+.left.unlocked { color: var(--accent); font-weight: 650; display: flex; align-items: center; gap: 0.25rem; animation: slide-in 0.35s ease both; }
+.left.unlocked .ic { width: 18px; height: 18px; }
 
 /* ---------------------------------------------------------------- room line art */
 .room .frame path, .room .frame rect, .room .frame circle { stroke: var(--ink); stroke-width: 1.3; }
 .room .got * { stroke: var(--ink); stroke-width: 1.5; }
 .room .todo * { stroke: #a9b2c0; stroke-width: 1.1; stroke-dasharray: 2 2.5; }
 .room .new { animation: pop 0.6s ease both; transform-origin: center bottom; transform-box: fill-box; }
-.room-s { width: 64px; height: 48px; }
+.room-s { width: 56px; height: 42px; }
 .room-m { width: 80px; height: 60px; display: block; }
 .room-l { width: 100%; max-width: 15rem; height: auto; display: block; }
 .hero { padding: 0.5rem 0 0.25rem; }
@@ -129,6 +122,7 @@ button { cursor: pointer; }
 .scene-ic { color: var(--accent); flex: none; display: inline-flex; }
 .scene-ic .ic { width: 22px; height: 22px; }
 .q { margin-top: 0.5rem; }
+.q-gentle { font-size: 1.125rem; font-weight: 500; line-height: 1.5; }
 .screen > .q + * { margin-top: 0.5rem; }
 .opts { display: grid; gap: 0.5rem; margin-top: 1rem; }
 .opts-gap { height: 0.25rem; }
@@ -141,7 +135,6 @@ button { cursor: pointer; }
   border: 1px solid var(--rule); border-radius: var(--radius);
   transition: border-color 0.15s, background-color 0.15s;
 }
-.opt:hover { border-color: var(--accent); }
 .opt-label { flex: 1; }
 .opt-note { display: block; font-size: 0.8125rem; color: var(--soft); }
 .opt .tick { color: var(--accent); opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.15s; display: inline-flex; }
@@ -164,7 +157,6 @@ button { cursor: pointer; }
   background: var(--accent); color: #fff; border: 0; border-radius: var(--radius);
   font-weight: 650; font-size: 1.0625rem;
 }
-.btn:hover { background: #2f3988; }
 .btn-text { min-height: 44px; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .btn-line { min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--accent); background: var(--paper); color: var(--accent); border-radius: var(--radius); font-weight: 600; }
 body.slow #main { opacity: 0.6; transition: opacity 0.2s; }
@@ -199,9 +191,7 @@ body.busy { cursor: progress; }
 .firm-note:empty { display: none; }
 
 /* ---------------------------------------------------------------- best-worst cards */
-.cards-head { display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; margin-top: 1rem; font-size: 0.8125rem; color: var(--soft); text-align: center; }
-.cards-head span:last-child { grid-column: 3; }
-.cards { display: grid; gap: 0.5rem; margin-top: 0.25rem; }
+.cards { display: grid; gap: 0.5rem; margin-top: 1rem; }
 .card-row {
   display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; gap: 0.5rem; align-items: center;
   padding: 0.375rem; border: 1px solid var(--rule); border-radius: var(--radius);
@@ -235,9 +225,8 @@ body.busy { cursor: progress; }
 }
 .rule-line.sub { color: var(--soft); font-size: 0.9375rem; padding-left: 2.75rem; }
 .rule-line.firm .rule-text { font-weight: 600; color: var(--ink); }
-.rule-line:hover .rule-edit { color: var(--accent); }
-.rule-edit { color: #8a93a3; display: inline-flex; }
-.rule-edit .ic { width: 20px; height: 20px; }
+.rule-edit { color: #7b8496; display: inline-flex; }
+.rule-edit .ic { width: 18px; height: 18px; }
 .rule-line.fixed { display: block; padding-left: 0; }
 .fixed-note { display: block; font-size: 0.8125rem; color: var(--soft); }
 .rule:last-child .rule-line { padding-left: 0; }
@@ -270,9 +259,17 @@ body.busy { cursor: progress; }
   .app { padding: 0 0.75rem 2rem; }
   .day { margin: 0 -0.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
   .handles { grid-template-columns: 1fr; }
-  .cards-head, .card-row { grid-template-columns: 3.5rem 1fr 3.5rem; }
+  .card-row { grid-template-columns: 1fr 1fr; }
+  .card-label { grid-column: 1 / -1; grid-row: 1; }
   .seg-label { font-size: 0.6875rem; }
   .room-mini { display: none; }
+}
+/* hover only where a real pointer hovers: on phones a sticky :hover would make the option
+   under the last tap look pre-selected on the next screen */
+@media (hover: hover) {
+  .opt:hover { border-color: var(--accent); }
+  .btn:hover { background: #2f3988; }
+  .rule-line:hover .rule-edit { color: var(--accent); }
 }
 @media (forced-colors: active) {
   .lvl::before, .fill { background: Highlight; }

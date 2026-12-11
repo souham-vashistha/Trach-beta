@@ -29,7 +29,12 @@ const shot = (name) => path.join(__dirname, name);
   const waitFor = async (pred) => {
     for (let i = 0; i < 100; i++) {
       const s = await current();
-      if (pred(s)) { await page.waitForSelector("#main h2, #main h1"); await settle(); return s; }
+      if (pred(s)) {
+        if (s.done) await page.waitForSelector(".rules-card");
+        else await page.waitForSelector(`#main[data-item="${s.item.id}"]`);
+        await settle();
+        return s;
+      }
       await page.waitForTimeout(50);
     }
     throw new Error("screen did not change");
@@ -50,13 +55,13 @@ const shot = (name) => path.join(__dirname, name);
   await page.waitForSelector("h1");
   await settle();
   await page.screenshot({ path: shot("1-intro.png") });
-  await page.click("text=Start");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.waitForSelector("text=Before you start");
   await page.check("input[name=age][value=false]");
   await page.check("#agree");
   await settle();
   await page.screenshot({ path: shot("2-consent.png"), fullPage: true });
-  await page.click("text=Agree and start");
+  await page.getByRole("button", { name: "Agree and start" }).click();
   let s = await waitFor((x) => x.item && x.item.id === "beh:late_activity");
 
   // 2. behaviour questions (late lights, then an early alarm: the sleep check fires)
@@ -93,7 +98,7 @@ const shot = (name) => path.join(__dirname, name);
   let first = true;
   while (s.item.kind === "bws") {
     await page.locator(".card-row").nth(0).locator(".pick").nth(0).click();
-    await page.locator(".card-row").nth(3).locator(".pick").nth(1).click();
+    await page.locator(".card-row").last().locator(".pick").nth(1).click();   // tie-breaks can have 2-4 cards
     if (first) { await settle(); await page.screenshot({ path: shot("8-bws.png") }); first = false; }
     s = await next();
   }
@@ -130,23 +135,29 @@ const shot = (name) => path.join(__dirname, name);
   await page.waitForSelector("text=Changing an answer");
   await settle();
   await page.screenshot({ path: shot("13-edit-from-card.png") });
-  await page.locator("#main .opt", { hasText: "Between 06:00 and 07:00" }).click();
+  s = await clickOpt("Between 06:00 and 07:00");
+  // a changed habit makes the earlier promise meaningless, so it is asked again
+  if (!s.done && s.item.kind === "flex") {
+    await page.screenshot({ path: shot("14-edit-followup.png") });
+    await page.locator("#main .opt").nth(0).click();
+  }
   await page.waitForSelector(".rules-card");
   await settle();
 
   // 7. send and confirmation
-  await page.click("text=Send my answers");
+  await page.getByRole("button", { name: "Send my answers" }).click();
   await page.waitForSelector("text=Your answers are in");
   await settle();
-  await page.screenshot({ path: shot("14-confirmation.png"), fullPage: true });
+  await page.screenshot({ path: shot("15-confirmation.png"), fullPage: true });
 
   // 8. 200% zoom check on the ruler-heavy screen: a fresh session at half the CSS width
   const zoom = await browser.newContext({ ...devices["Pixel 5"], viewport: { width: 196, height: 425 } });
   const zp = await zoom.newPage();
+  await zp.emulateMedia({ reducedMotion: "reduce" });
   zp.on("pageerror", (e) => problems.push("zoom: " + e.message));
   await zp.goto(base + "/");
   await zp.waitForSelector("h1");
-  await zp.screenshot({ path: shot("15-zoom200-intro.png"), fullPage: true });
+  await zp.screenshot({ path: shot("16-zoom200-intro.png"), fullPage: true });
 
   await browser.close();
   if (problems.length) {

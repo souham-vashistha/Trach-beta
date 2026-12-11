@@ -414,6 +414,21 @@ Each reason has a different warden action (accommodation path, chase the student
 5. **Edit**: drag-and-drop swaps with **live re-validation**: "Blocked: Priya's firm limit on late lights", or "+2 burden for Rahul (sleep); OK". Lock rooms. Rerun with minimal disruption.
 6. **Approve and export**: CSV/ERP export; final capacity, eligibility and duplicate checks; immutable approval record.
 
+### 8.1a The prototype (`trach/api.py`, `web/warden/`)
+
+A working console runs on fictional students:
+
+- **Layout:** the exception queue grouped by reason, each with its recommended action; a room grid with filters (needs review, fragile, triples, locked); and the room card.
+- **Edits:** live checks take 5–25 ms. A blocked edit names *whose* firm limit on *which* topic and why. For example: "S03-00087's firm limit on 'Calls, music or videos out loud' is 'some evenings'; together S03-00001 and S03-00068 come to at least 'most evenings'". An allowed edit shows each student's burden change.
+- **Control:** applying an edit needs a reason code. Lock and minimal-disruption rerun keep surviving groups behind the same door.
+- **Swaps and approval:** swap-exchange proposals; approval runs final checks, freezes the draft and exports CSV.
+- **Audit log:** every action is recorded.
+
+Building it exposed engine gaps that are now fixed: precise blocked reasons, capacity and lock checks, lock-aware swaps, stable room numbers, and two swap bugs. Two console findings shape the product:
+
+- **"Fragile" is the most useful flag.** In a 200-student run, 14 of 91 rooms work only if everyone answered exactly right. Wardens should confirm those rooms' commitments at move-in.
+- **The swap exchange finds nothing on a fresh draft** (it's already settled). It earns its place after warden overrides and at week 2, which is where §11 puts it.
+
 ### 8.2 Overrides are data
 
 Every edit captures a reason code: personal knowledge, accommodation, request, disagree with suggestion, other. The **override rate by reason** is a primary product metric. A rising "disagree" rate is the earliest warning that the rules are wrong.
@@ -700,7 +715,12 @@ See `bench/instrument_results.json` and the summary in §4.7.
   - We model the *behaviour* and *tolerance* only.
   - We never infer or store group identity.
   - We audit outcomes for unintended segregation.
-- **Segregation audit**: compare room-level diversity of (opt-in, separately stored, access-restricted) demographic attributes in Trach drafts vs. random-within-firm-limits. If lifestyle matching concentrates groups beyond a pre-declared threshold, tighten the food/guest topics or add diversity constraints. Random assignment has documented benefits for cross-group contact (Albuja et al., 2024), so we must not destroy them by accident.
+- **Segregation audit** (`trach/fairness.py`, results in §12.11). Matching never sees identity. The audit does, on opt-in, separately stored, access-restricted data:
+  - **Isolation index:** the average share of same-group roommates, rescaled so random placement = 0 and full separation = 1.
+  - **Homogeneous-room share.**
+  - **Attribution:** re-run placement with each topic switched off, one at a time. The drop in the index is the segregation that topic carries.
+
+  **Policy:** if the index exceeds a pre-declared threshold, change the *proxy topic*, never add identity to matching. For example, split "food kept in the room" into storage and eating rules, or offer it only as a preference without a firm-limit option. Then re-measure both the index and the friction cost (§12.11 measures exactly that trade-off). Random assignment has documented benefits for cross-group contact (Albuja et al., 2024), and we must not destroy them by accident.
 - **Who carries the burden**: report burden distributions and placement coverage by subgroup and for students with few eligible matches. "Hard-to-match" students must not systematically land in the worst rooms.
 - **Gender**: hostels are typically gender-segregated. Placement runs per hostel. Trans and non-binary students are handled through the staff accommodation path, never inferred.
 

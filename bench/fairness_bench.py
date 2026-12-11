@@ -46,8 +46,13 @@ def run(seeds):
         c = make_cohort(N, seed=seed)
         rooms = make_rooms(N)
         lab = synthetic_groups(c, seed)
-        policies = {"random placement": random_groups(N, rooms, seed),
-                    "Trach (all topics)": run_job(c, rooms, time_limit=60).solve.groups}
+        # Random placement varies a lot from one shuffle to the next: average 20 shuffles.
+        rand = [random_groups(N, rooms, seed * 1000 + d) for d in range(20)]
+        rows.setdefault("random placement (mean of 20 shuffles)", []).append(
+            {**{k: float(np.mean([segregation(g, lab).as_dict()[k] for g in rand]))
+                for k in segregation(rand[0], lab).as_dict()},
+             **{k: float(np.mean([judge(c, g)[k] for g in rand])) for k in judge(c, rand[0])}})
+        policies = {"Trach (all topics)": run_job(c, rooms, time_limit=60).solve.groups}
         for t in TOPICS:
             policies[f"Trach, '{t.label}' switched off"] = run_job(neutralise(c, t.key), rooms,
                                                                    time_limit=60).solve.groups

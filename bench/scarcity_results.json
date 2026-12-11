@@ -1,0 +1,20 @@
+{
+  "rich pool: 600 students": {
+    "rules_v1": 0.13203992903188316,
+    "oracle_severities": 0.13275278246225275,
+    "gain_pts": -0.07128534303695554,
+    "gain_sd_pts": 0.5259383926542247
+  },
+  "scarce pool: 120 students": {
+    "rules_v1": 0.13704840472165358,
+    "oracle_severities": 0.14010720461352055,
+    "gain_pts": -0.3058799891866991,
+    "gain_sd_pts": 0.6017521385363961
+  },
+  "scarce pool: 120 students, firm limits x2": {
+    "rules_v1": 0.17548702745003486,
+    "oracle_severities": 0.19423205492875778,
+    "gain_pts": -1.8745027478722927,
+    "gain_sd_pts": 0.5883547639002862
+  }
+}

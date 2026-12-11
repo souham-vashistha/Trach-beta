@@ -42,7 +42,8 @@
       timeLeftShort: "Under a minute left",
       progressText: "{time}: {title}. {left}",
       times: ["Morning", "Afternoon", "Evening", "Night"],
-      chapterTitles: ["Your usual week", "What you can live with", "What bothers you most", "Promises, and a bit about you"],
+      chapterTitles: ["Your usual week", "What you can live with", "What bothers you most", "Promises, and about you"],
+      roomReady: "Your room is ready",
       unlocks: ["Morning done. Your bed is in.", "Afternoon done. A desk and a lamp.", "Evening done. A shelf goes up.", "Night done. Here's your room key."],
       editing: "Changing an answer",
       notSureNote: "",
@@ -71,7 +72,7 @@
       rulerSliderFine: "Fine up to",
       rulerSliderOk: "OK up to. The last level is no limit.",
       // best-worst
-      bwsHow: "Pick one that would bother you most, and one that would bother you least.",
+      bwsHow: "Choose one of each, on two different cards.",
       most: "Most",
       least: "Least",
       mostAria: "Bothers me most: {x}",
@@ -89,7 +90,6 @@
       firmMax: "You can keep up to {n}. Untick one first.",
       firmLimitTag: "Counts as a firm limit",
       // interests
-      multiNote: "Pick any, or none.",
       // summary
       revealTitle: "Your house rules",
       revealIntro: "Here's what we understood. Tap any line to change it.",
@@ -156,7 +156,7 @@
       ${part(0, '<path d="M10 80v-6h44v6M10 74v-8h44v8"/><path d="M13 66v-4c0-1.5 1-2.5 2.5-2.5h7c1.5 0 2.5 1 2.5 2.5v4"/><path d="M27 66c4-2 12-2.5 27-1"/>')}
       ${part(1, '<path d="M60 58h24M62 58v22M82 58v22M64 66h16"/><path d="M78 58v-9l-6-6"/><path d="M68 41l5-3 3 5z"/>')}
       ${part(2, '<path d="M52 30h30"/><path d="M55 30v-9M58 30v-11M61.5 30v-8l2.5-1 2 9"/><path d="M73 30v-4h6v4M76 26c-3-3-2-6 0-7 2 1 3 4 0 7"/>')}
-      ${part(3, '<path d="M102 44v2"/><circle cx="102" cy="48.5" r="2.3"/><path d="M102 50.8v5.2l1.6-.8M102 54h1.6"/>')}
+      ${part(3, '<path d="M99 42.5v2.5"/><circle cx="99" cy="47.6" r="2.4"/><path d="M99 50v7M99 54.5h2M99 57h2"/>')}
     </svg>`;
   }
 
@@ -249,7 +249,8 @@
   }
 
   function paint(nodes, title, focusSel) {
-    main.replaceChildren(...[].concat(nodes));
+    main.dataset.item = "";
+    main.replaceChildren(...[].concat(nodes).filter(Boolean));
     main.classList.remove("enter");
     void main.offsetWidth;
     main.classList.add("enter");
@@ -269,8 +270,10 @@
     const done = screen.chapter >= 4;
     const p = screen.progress || {};
     const left = p.seconds_left < 60 ? t("timeLeftShort") : t("timeLeft", { n: p.minutes_left });
-    $("chapter").textContent = editing ? t("editing") : done ? t("revealTitle") : t("chapterTitles")[ch];
-    $("time-left").textContent = editing || done ? "" : `${t("times")[ch]}. ${left}`;
+    $("chapter").textContent = editing ? t("editing") : done ? t("roomReady") : t("chapterTitles")[ch];
+    const sub = $("time-left");
+    sub.classList.remove("unlocked");
+    sub.textContent = editing || done ? "" : `${t("times")[ch]}. ${left}`;
     $("room-mini").innerHTML = roomSVG(screen.chapter, Math.min(screen.chapter, 4), "room room-s");
     const track = $("track");
     track.replaceChildren();
@@ -288,7 +291,7 @@
     const back = $("back");
     const canBack = editing || screen.can_go_back;
     back.hidden = !canBack || (opts && opts.noBack);
-    back.replaceChildren(h("span", { html: ICONS.back }), h("span", { class: "back-text" }, editing && !screen.can_go_back ? t("backToSummary") : t("back")));
+    back.replaceChildren(h("span", { html: ICONS.back }));
     back.setAttribute("aria-label", editing && !screen.can_go_back ? t("backToSummary") : t("back"));
     back.onclick = () => run(async () => {
       const out = editing && !screen.can_go_back
@@ -299,11 +302,12 @@
     // unlock moment: a chapter finished since we last looked (progress only)
     const unlock = $("unlock");
     if (!editing && screen.chapter > S.got && S.got < 4) {
-      unlock.replaceChildren(h("span", { html: ICONS.tick }), t("unlocks")[Math.min(screen.chapter, 4) - 1]);
-      unlock.classList.add("show");
+      const msg = t("unlocks")[Math.min(screen.chapter, 4) - 1];
+      unlock.textContent = msg;
+      sub.replaceChildren(h("span", { html: ICONS.tick }), msg);
+      sub.classList.add("unlocked");
     } else if (!(opts && opts.keepUnlock)) {
-      unlock.classList.remove("show");
-      unlock.replaceChildren();
+      unlock.textContent = "";
     }
     if (!editing) S.got = Math.max(S.got, screen.chapter);
   }
@@ -398,6 +402,7 @@
     const it = screen.item;
     const render = { ruler: renderRuler, bws: renderBWS, pick_up_to: renderFirm, multi: renderMulti }[it.input] || renderSingle;
     paint(render(it), it.prompt);
+    main.dataset.item = it.id;
   }
   // run() is not re-entrant; showScreen may already be inside one
   function run2(fn) { return S.busy ? fn() : run(fn); }
@@ -409,9 +414,9 @@
       out.push(h("p", { class: "scene" }, h("span", { class: "scene-ic", html: ICONS[it.topic] || "" }),
         h("span", {}, h("span", { class: "visually-hidden" }, it.topic_label + ". "), it.scene)));
     }
-    if (it.kind === "confirm") out.push(h("p", { class: "kicker" }, t("confirmTitle")));
+    if (it.kind === "confirm" && !/^just checking/i.test(it.prompt)) out.push(h("p", { class: "kicker" }, t("confirmTitle")));
     if (it.kind === "firm_resolve") out.push(h("p", { class: "kicker" }, t("firmTitle", { n: it.budget })));
-    out.push(h("h2", { class: "q", id: "q" }, it.prompt));
+    out.push(h("h2", { class: it.kind === "confirm" ? "q q-gentle" : "q", id: "q" }, it.prompt));
     if (extra) out.push(extra);
     return out;
   }
@@ -552,7 +557,6 @@
     }
     sync();
     return [...head(it, h("p", { class: "note" }, t("bwsHow"))),
-      h("div", { class: "cards-head", "aria-hidden": "true" }, h("span", {}, t("most")), h("span", {}, t("least"))),
       h("div", { class: "cards" }, cards), msg,
       nextButton(() => {
         if (!most || !least) { msg.textContent = t("bwsNeed"); return; }
@@ -593,7 +597,7 @@
 
   function renderMulti(it) {
     const c = checkList(it, 0, it.has_previous ? it.previous : null);
-    return [...head(it, h("p", { class: "note" }, t("multiNote"))),
+    return [...head(it),
       h("div", { class: "chips", role: "group", "aria-labelledby": "q" }, c.boxes),
       nextButton(() => answer(it, it.options.map((o) => o.value).filter((v) => c.chosen.has(v))))];
   }
@@ -646,7 +650,7 @@
 
   function showConfirmation(conf) {
     setDay(null);
-    $("unlock").classList.remove("show");
+    $("unlock").textContent = "";
     store.set("trach.token", null);       // a later visit starts fresh; the answers are already sent
     paint([
       h("div", { class: "hero", html: roomSVG(4, 4, "room room-l") }),
