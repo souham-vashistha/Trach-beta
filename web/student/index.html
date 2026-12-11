@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="referrer" content="no-referrer">
+  <title>Trach: your hostel room</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="day" id="day" hidden>
+      <div class="day-top">
+        <button type="button" class="back" id="back" hidden></button>
+        <span class="room-mini" id="room-mini" aria-hidden="true"></span>
+        <div class="day-text">
+          <p class="chapter" id="chapter"></p>
+          <p class="left" id="time-left"></p>
+        </div>
+      </div>
+      <div class="track" id="track"></div>
+    </header>
+
+    <div class="unlock" id="unlock" role="status" aria-live="polite"></div>
+
+    <main id="main" class="screen" tabindex="-1"></main>
+
+    <p class="error" id="error" role="alert" hidden></p>
+  </div>
+  <noscript><p class="noscript">This survey needs JavaScript. Please turn it on, or ask the hostel office for the usual placement form.</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>
