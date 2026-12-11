@@ -240,7 +240,10 @@ class Session:
             self.bws_done = True
         for t, k in enumerate(KEYS):
             if self.flex_relevant(t) and k not in self.flex:
-                return flex_item(k, self.beh[k], int(self.priors.tau[t]))
+                # Propose the nearest stricter rule (one step below their own level), not the
+                # strictest one: "no food in the room" reads as loaded and doesn't match the
+                # in-between answers on offer.
+                return flex_item(k, self.beh[k], max(int(self.priors.tau[t]), self.beh[k] - 1))
         if self.sociability is None:
             return sociability_item()
         if not self.conflict_answered:
@@ -301,10 +304,13 @@ class Session:
         t = TOPIC_INDEX[item.topic]
         if value is not NOT_SURE and not (isinstance(value, (int, np.integer)) and 0 <= value < N_LEVELS[t]):
             raise ValueError(f"behaviour level out of range: {value!r}")
-        self.beh[item.topic] = UNKNOWN if value is NOT_SURE else int(value)
-        f = self.flex.get(item.topic)
-        if f is not None and value is not NOT_SURE and f > value:
-            self.flex[item.topic] = int(value)
+        new = UNKNOWN if value is NOT_SURE else int(value)
+        old = self.beh.get(item.topic)
+        self.beh[item.topic] = new
+        # A promise is relative to the behaviour it was made from ("I'd stay at 23:30" means
+        # something else once behaviour is 01:30), so a changed behaviour re-asks it.
+        if old is not None and old != new and item.topic in self.flex:
+            del self.flex[item.topic]
         self._run_checks(item.topic)
 
     def _on_tolerance(self, item: Item, value) -> None:

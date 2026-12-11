@@ -321,3 +321,13 @@ def test_sessions_are_deterministic():
             assert (getattr(ra, f) == getattr(rb, f)).all()
     ca, cb = build_cohort([r for _, r in a]), build_cohort([r for _, r in b])
     assert (ca.weight == cb.weight).all() and (ca.interests == cb.interests).all()
+
+
+def test_changing_a_behaviour_re_asks_its_promise():
+    """Regression: a promise is relative to the behaviour it was made from."""
+    s = drive(Session(FLAT), {"beh:late_activity": 2, "flex:late_activity": 2})   # "I'd stay at 2"
+    assert s.flex["late_activity"] == 2
+    s.answer("beh:late_activity", 4)                       # edits behaviour from the summary
+    assert "late_activity" not in s.flex
+    assert s.next_item().id == "flex:late_activity"
+    assert s.next_item().meta["norm"] == 3                 # nearest stricter rule, not the strictest

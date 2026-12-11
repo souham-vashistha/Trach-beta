@@ -76,7 +76,7 @@ def summary_fields(x: Session | Responses) -> list[SummaryField]:
             out.append(SummaryField(f"tol:{k}", f"  firm limit - the loosest rule you can accept: {c.norm_phrase[a]}"))
         if r.flex_asked[t] and b != UNKNOWN:
             f = int(r.flex[t])
-            text = (f"  if the room agrees, you can reliably {c.flex_opts[f]}" if f < b
+            text = (f"  your promise if the room agrees: \"I could reliably {c.flex_opts[f]}\"" if f < b
                     else "  you'd rather not change this")
             out.append(SummaryField(f"flex:{k}", text))
     top = [TOPICS[t].label.lower() for t in r.bws_order if r.weight[t] == 4]
