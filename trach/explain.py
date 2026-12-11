@@ -106,7 +106,7 @@ def explain_infeasible(scorer: Scorer, group: tuple[int, ...]) -> list[str]:
                 e = int(_others_sum_level(adopted[None, :].astype(np.int16), _PER_MONTH[t])[0, j])
                 who = " and ".join(ids[k] for k in others)
                 if e > a[j]:
-                    out.append(f"'{topic.label}': {ids[j]}'s firm limit is '{lv[a[j]]}'; together {who} "
+                    out.append(f"{ids[j]}'s firm limit on '{topic.label}' is '{lv[a[j]]}'; together {who} "
                                f"come to at least '{lv[e]}' even after their committed changes{note}")
                     found = True
             else:
@@ -114,7 +114,7 @@ def explain_infeasible(scorer: Scorer, group: tuple[int, ...]) -> list[str]:
                 if f[worst] > a[j]:
                     can = ("can't change this" if f[worst] >= b[worst]
                            else f"has only committed to '{lv[f[worst]]}'")
-                    out.append(f"'{topic.label}': {ids[j]}'s firm limit is '{lv[a[j]]}'; {ids[worst]} "
+                    out.append(f"{ids[j]}'s firm limit on '{topic.label}' is '{lv[a[j]]}'; {ids[worst]} "
                                f"is usually '{lv[b[worst]]}' and {can}{note}")
                     found = True
             if not found and f[j] > a[j] and any(b[k] > a[j] for k in others):
