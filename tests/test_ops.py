@@ -100,3 +100,44 @@ def test_validate_edit_reports_true_burden_change_for_movers():
     after = {s: float(x) for g in chk.new_groups for s, x in zip(g, job.scorer.score(np.array([g])).burden[0])}
     for s, d in chk.burden_delta.items():
         assert d == pytest.approx(after[s] - before[s], abs=0.051)
+
+
+def test_edit_validation_respects_capacity_and_locks():
+    sc = Scorer(blank(5))
+    groups = [(0, 1), (2, 3, 4)]
+    full = validate_edit(sc, groups, ("move", 0, 1), capacities=[2, 3], room_names=["D-1", "T-1"])
+    assert not full.allowed and "T-1 is full" in full.reasons[0]
+    locked = validate_edit(sc, groups, ("swap", 0, 2), locked={1}, room_names=["D-1", "T-1"])
+    assert not locked.allowed and "locked" in locked.reasons[0]
+
+
+def test_swap_exchange_ignores_locked_rooms():
+    c = blank(4)
+    t = TI["late_activity"]
+    c.behaviour[[0, 3], t] = c.flex[[0, 3], t] = 3
+    c.pref[[1, 2], t] = 0
+    c.pref[[0, 3], t] = 4
+    ex = swap_exchange(Scorer(c), [(0, 1), (2, 3)], requesters=[1], volunteers=[3], locked_rooms={1})
+    assert ex == []
+
+
+def test_rerun_keeps_surviving_groups_behind_the_same_door():
+    c = make_cohort(200, seed=15)
+    rooms = make_rooms(200)
+    first = run_job(c, rooms, time_limit=20)
+    again = run_job(c, rooms, ScoringConfig(gamma=0.5), previous=first.solve.groups,
+                    previous_assignment=first.assignment, time_limit=20)
+    same = {tuple(g) for g in first.assignment.values()} & {tuple(g) for g in again.assignment.values()}
+    inv1 = {tuple(g): r for r, g in first.assignment.items()}
+    inv2 = {tuple(g): r for r, g in again.assignment.items()}
+    assert same and all(inv1[g] == inv2[g] for g in same)
+
+
+def test_blocked_reason_names_the_student_and_their_limit():
+    c = blank(2)
+    t = TI["late_activity"]
+    c.behaviour[1, t] = c.flex[1, t] = 4
+    c.pref[0, t] = c.acc[0, t] = 1
+    from trach.explain import explain_infeasible
+    msg = explain_infeasible(Scorer(c), (0, 1))[0]
+    assert "s0's firm limit" in msg and "s1" in msg and "can't change" in msg

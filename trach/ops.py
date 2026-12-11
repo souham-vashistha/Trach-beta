@@ -29,19 +29,9 @@ def _room_of(groups):
 
 
 def _blockers(scorer: Scorer, group: tuple[int, ...]) -> list[str]:
-    """Explain why a room is infeasible: which topic, whose firm limit."""
-    c = scorer.c
-    out = []
-    from .scoring import _negotiate
-    for t, topic in enumerate(TOPICS):
-        # Re-run negotiation for this topic alone (other topics masked to trivially fine).
-        idx = np.array([group])
-        f, *_ = _negotiate(_only_topic(c, t), idx, *_only_topic_arrays(scorer, t))
-        if not f[0]:
-            names = [c.ids[s] for s in group]
-            out.append(f"'{topic.label}': no house rule works for {', '.join(names)} "
-                       f"(someone's firm limit vs. someone's confirmed limits)")
-    return out
+    """Explain why a room is infeasible: which topic, whose firm limit (see explain.py)."""
+    from .explain import explain_infeasible
+    return explain_infeasible(scorer, group)
 
 
 def _only_topic(c, t):
@@ -68,10 +58,19 @@ def _only_topic_arrays(scorer, t):
     return beh, flex, unk
 
 
-def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
-    """edit = ("swap", a, b) | ("move", a, room_index) — a, b are student rows."""
+def validate_edit(scorer: Scorer, groups, edit: tuple, capacities=None, locked=(),
+                  room_names=None) -> EditCheck:
+    """edit = ("swap", a, b) | ("move", a, room_index) — a, b are student rows.
+
+    capacities: optional per-room bed counts (a move into a full room is refused);
+    locked: room indices a warden has confirmed (edits touching them are refused);
+    room_names: optional labels for messages (default "room <index>").
+    """
     groups = [tuple(g) for g in groups]
     where = _room_of(groups)
+    name = (lambda r: room_names[r]) if room_names else (lambda r: f"room {r}")  # noqa: E731
+    if edit[0] == "move" and edit[1] not in where:      # placing an unplaced student
+        where = dict(where)
     new = list(groups)
     if edit[0] == "swap":
         _, a, b = edit
@@ -83,12 +82,18 @@ def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
         touched = [ra, rb]
     elif edit[0] == "move":
         _, a, r = edit
-        ra = where[a]
-        new[ra] = tuple(s for s in groups[ra] if s != a)
+        if capacities is not None and len(groups[r]) >= capacities[r]:
+            return EditCheck(False, [f"{name(r)} is full ({capacities[r]} beds)"], {})
+        ra = where.get(a)
+        if ra is not None:
+            new[ra] = tuple(s for s in groups[ra] if s != a)
         new[r] = tuple(sorted(groups[r] + (a,)))
-        touched = [ra, r]
+        touched = [x for x in (ra, r) if x is not None]
     else:
         raise ValueError(edit)
+    hit = [r for r in touched if r in set(locked)]
+    if hit:
+        return EditCheck(False, [f"{name(r)} is locked; unlock it first" for r in hit], {})
     reasons, delta, ok = [], {}, True
     before = {}
     for r in touched:
@@ -99,7 +104,7 @@ def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
         g_old, g_new = groups[r], new[r]
         if len(g_new) not in (2, 3):
             ok = False
-            reasons.append(f"room {r} would have {len(g_new)} students; rooms must be complete (2 or 3)")
+            reasons.append(f"{name(r)} would have {len(g_new)} students; rooms must be complete (2 or 3)")
             continue
         s_new = scorer.score(np.array([g_new]))
         if not s_new.feasible[0]:
@@ -107,7 +112,7 @@ def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
             reasons += _blockers(scorer, g_new)
             continue
         if s_new.review[0]:
-            reasons.append(f"room {r}: only works if unknown answers are benign — needs follow-up")
+            reasons.append(f"{name(r)}: only works if unknown answers are benign — needs follow-up")
         for s, b in zip(g_new, s_new.burden[0]):
             delta[s] = round(float(b - before.get(s, 0.0)), 1)
     if ok and not reasons:
@@ -127,7 +132,8 @@ class Exchange:
 
 
 def swap_exchange(scorer: Scorer, groups, requesters, volunteers=(), max_cycle: int = 3,
-                  stayer_slack: float = 0.0, min_gain: float = 0.5, time_limit: float = 30.0):
+                  stayer_slack: float = 0.0, min_gain: float = 0.5, time_limit: float = 30.0,
+                  locked_rooms=()):
     """Find disjoint swap cycles (length 2..max_cycle) among students willing to move.
 
     Rules: every requester who moves must gain >= min_gain burden; volunteers who move
@@ -142,7 +148,8 @@ def swap_exchange(scorer: Scorer, groups, requesters, volunteers=(), max_cycle: 
     where = _room_of(groups)
     req = set(requesters)
     pool = sorted(set(requesters) | set(volunteers))
-    pool = [s for s in pool if s in where]
+    locked_rooms = set(locked_rooms)
+    pool = [s for s in pool if s in where and where[s] not in locked_rooms]
     base_b = {}
     for size in (2, 3):
         gl = [(r, g) for r, g in enumerate(groups) if len(g) == size]

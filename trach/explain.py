@@ -59,3 +59,68 @@ def agreement_draft(scorer: Scorer, group: tuple[int, ...]) -> list[str]:
                 lines.append(f"{topic.label}: at most '{topic.levels[n]}'")
     lines.append("If something isn't working: say it within a week, privately, and revisit this together.")
     return lines
+
+
+def explain_infeasible(scorer: Scorer, group: tuple[int, ...]) -> list[str]:
+    """Why no house rule works for this room, per topic, naming whose limit is hit.
+
+    Uses the interval structure from docs §5.4: for one topic the workable rules run from
+    the highest committed floor up to the tightest firm limit that someone's roommate would
+    otherwise exceed. A room fails when a roommate cannot (or will not commit to) come down
+    to someone's limit, when additive load from two roommates exceeds it, or - because a
+    house rule binds everyone - when a student's own floor sits above their own limit.
+    """
+    from .model import INTENSITY, N_LEVELS
+    from .scoring import _PER_MONTH, _SUM, _negotiate, _others_sum_level
+    from .ops import _only_topic, _only_topic_arrays
+    c = scorer.c
+    ids = [c.ids[s] for s in group]
+    out = []
+    for t, topic in enumerate(TOPICS):
+        idx = np.array([group])
+        f_ok, *_ = _negotiate(_only_topic(c, t), idx, *_only_topic_arrays(scorer, t))
+        if f_ok[0]:
+            continue
+        lv = topic.levels
+        unk = [ids[k] for k, s in enumerate(group) if scorer.unk[s, t]]
+        note = (f" ({', '.join(unk)} didn't answer this; assumed a typical-to-high level)" if unk else "")
+        if not INTENSITY[t]:
+            ideal = scorer.beh_cons[list(group), t]
+            band = c.acc[list(group), t]
+            lo, hi = ideal - band, ideal + band
+            j, k = int(np.argmax(lo)), int(np.argmin(hi))
+            out.append(f"'{topic.label}': {ids[j]} needs at least '{lv[max(lo[j], 0)]}' and {ids[k]} at most "
+                       f"'{lv[min(hi[k], N_LEVELS[t] - 1)]}' - no single setting works for both{note}")
+            continue
+        b = scorer.beh_cons[list(group), t].astype(int)
+        f = scorer.flex_cons[list(group), t].astype(int)
+        a = c.acc[list(group), t].astype(int)
+        floor = int(f.max())
+        found = False
+        for j in range(len(group)):
+            if a[j] >= N_LEVELS[t] - 1:
+                continue
+            others = [k for k in range(len(group)) if k != j]
+            adopted = np.minimum(b, max(floor, a[j]))
+            if _SUM[t] and len(group) == 3:
+                e = int(_others_sum_level(adopted[None, :].astype(np.int16), _PER_MONTH[t])[0, j])
+                who = " and ".join(ids[k] for k in others)
+                if e > a[j]:
+                    out.append(f"'{topic.label}': {ids[j]}'s firm limit is '{lv[a[j]]}'; together {who} "
+                               f"come to at least '{lv[e]}' even after their committed changes{note}")
+                    found = True
+            else:
+                worst = max(others, key=lambda k: f[k])
+                if f[worst] > a[j]:
+                    can = ("can't change this" if f[worst] >= b[worst]
+                           else f"has only committed to '{lv[f[worst]]}'")
+                    out.append(f"'{topic.label}': {ids[j]}'s firm limit is '{lv[a[j]]}'; {ids[worst]} "
+                               f"is usually '{lv[b[worst]]}' and {can}{note}")
+                    found = True
+            if not found and f[j] > a[j] and any(b[k] > a[j] for k in others):
+                out.append(f"'{topic.label}': house rules bind everyone - {ids[j]}'s limit for others is "
+                           f"'{lv[a[j]]}' but {ids[j]} has only committed to '{lv[f[j]]}' themselves{note}")
+                found = True
+        if not found:
+            out.append(f"'{topic.label}': no house rule works for {', '.join(ids)}{note}")
+    return out

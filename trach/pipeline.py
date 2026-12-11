@@ -31,7 +31,7 @@ def run_job(c: Cohort, rooms: list[Room], cfg: ScoringConfig | None = None,
             locked: list[tuple[int, ...]] = (), mode: str = "automatic",
             fairness: str = "convex", time_limit: float = 30.0, widen=WIDEN,
             workers: int = 4, seed: int = 0, previous: list[tuple[int, ...]] | None = None,
-            stability: float = 40.0) -> JobResult:
+            stability: float = 40.0, previous_assignment: dict | None = None) -> JobResult:
     """``previous``: the last draft. Rooms kept from it get a discount of ``stability``
     (objective units; 8 = one compromise unit at low burden), so a rerun after a warden's
     edit changes only what the edit forces, not hundreds of unrelated rooms."""
@@ -101,7 +101,7 @@ def run_job(c: Cohort, rooms: list[Room], cfg: ScoringConfig | None = None,
             reasons[s] = "room shortage: no complete room left"
         else:
             reasons[s] = "packing: feasible partners are better used elsewhere / search limit"
-    assignment = attach_rooms(result.groups, eligible, mode)
+    assignment = attach_rooms(result.groups, eligible, mode, previous_assignment)
     return JobResult(result, assignment, reasons, t,
                      {"pairs": 0 if pairs is None else len(pairs.idx),
                       "triples": 0 if trips is None else len(trips.idx)}, rounds, scorer, cand)

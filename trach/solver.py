@@ -282,16 +282,32 @@ def _solve_cpsat(n, cand, rooms_by_size, locked, fairness, time_limit, workers, 
                        float(cand["maxb"][chosen].max()) if chosen.size else 0.0)
 
 
-def attach_rooms(groups: list[tuple[int, ...]], rooms, mode: str = "automatic"):
-    """Automatic: deterministic room numbers. Manual: groups by size only."""
+def attach_rooms(groups: list[tuple[int, ...]], rooms, mode: str = "automatic",
+                 previous: dict | None = None):
+    """Automatic: deterministic room numbers. Manual: groups by size only.
+
+    previous: the last {room_id: group}. Groups that survive a rerun keep their room, so a
+    rerun that keeps 95% of groups doesn't send 95% of students to a different door."""
     by_size: dict[int, list] = {}
-    for g in sorted(groups):
+    for g in sorted(tuple(sorted(x)) for x in groups):
         by_size.setdefault(len(g), []).append(g)
     if mode == "manual":
         return {sz: gs for sz, gs in by_size.items()}
-    free = {sz: sorted([r for r in rooms if r.capacity == sz and r.eligible], key=lambda r: r.room_id)
-            for sz in by_size}
+    eligible = {r.room_id: r for r in rooms if r.eligible}
     out = {}
+    if previous:
+        keep = {tuple(sorted(g)): rid for rid, g in previous.items()
+                if rid in eligible and eligible[rid].capacity == len(g)}
+        for sz in by_size:
+            rest = []
+            for g in by_size[sz]:
+                if g in keep and keep[g] not in out:
+                    out[keep[g]] = g
+                else:
+                    rest.append(g)
+            by_size[sz] = rest
+    free = {sz: sorted([r for r in eligible.values() if r.capacity == sz and r.room_id not in out],
+                       key=lambda r: r.room_id) for sz in by_size}
     for sz, gs in by_size.items():
         if len(gs) > len(free[sz]):
             raise ValueError(f"not enough rooms of size {sz}")
