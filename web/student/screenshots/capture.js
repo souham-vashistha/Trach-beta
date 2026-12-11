@@ -25,7 +25,8 @@ const shot = (name) => path.join(__dirname, name);
     const tok = localStorage.getItem("trach.token");
     return (await fetch(`/api/session/${tok}/next`).then((r) => r.json()));
   });
-  const settle = () => page.waitForTimeout(150);
+  // park the emulated mouse: desktop Chromium keeps :hover under the last tap (a real phone doesn't)
+  const settle = async () => { await page.mouse.move(1, 1); await page.waitForTimeout(150); };
   const waitFor = async (pred) => {
     for (let i = 0; i < 100; i++) {
       const s = await current();

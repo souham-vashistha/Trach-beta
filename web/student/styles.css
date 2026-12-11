@@ -266,7 +266,7 @@ body.busy { cursor: progress; }
 }
 /* hover only where a real pointer hovers: on phones a sticky :hover would make the option
    under the last tap look pre-selected on the next screen */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .opt:hover { border-color: var(--accent); }
   .btn:hover { background: #2f3988; }
   .rule-line:hover .rule-edit { color: var(--accent); }

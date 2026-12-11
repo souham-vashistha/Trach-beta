@@ -2,19 +2,43 @@
   "rich pool: 600 students": {
     "rules_v1": 0.13203992903188316,
     "oracle_severities": 0.13275278246225275,
-    "gain_pts": -0.07128534303695554,
-    "gain_sd_pts": 0.5259383926542247
+    "robust_scoring": 0.11936775554236992,
+    "severity_gain_pts": -0.07128534303695554,
+    "severity_gain_sd_pts": 0.5259383926542247,
+    "robust_gain_pts": 1.2672173489513248,
+    "robust_gain_sd_pts": 1.076844069306042,
+    "past_firm_limit": {
+      "rules_v1": 0.12174479166666667,
+      "oracle_severities": 0.12820312500000003,
+      "robust_scoring": 0.08085937500000001
+    }
   },
   "scarce pool: 120 students": {
     "rules_v1": 0.13704840472165358,
     "oracle_severities": 0.14010720461352055,
-    "gain_pts": -0.3058799891866991,
-    "gain_sd_pts": 0.6017521385363961
+    "robust_scoring": 0.129403071802416,
+    "severity_gain_pts": -0.3058799891866991,
+    "severity_gain_sd_pts": 0.6017521385363961,
+    "robust_gain_pts": 0.7645332919237586,
+    "robust_gain_sd_pts": 1.0178312775113754,
+    "past_firm_limit": {
+      "rules_v1": 0.11640624999999999,
+      "oracle_severities": 0.13046875,
+      "robust_scoring": 0.07838541666666667
+    }
   },
   "scarce pool: 120 students, firm limits x2": {
     "rules_v1": 0.17548702745003486,
     "oracle_severities": 0.19423205492875778,
-    "gain_pts": -1.8745027478722927,
-    "gain_sd_pts": 0.5883547639002862
+    "robust_scoring": 0.16668198343578305,
+    "severity_gain_pts": -1.8745027478722927,
+    "severity_gain_sd_pts": 0.5883547639002862,
+    "robust_gain_pts": 0.8805044014251813,
+    "robust_gain_sd_pts": 1.3614408257773147,
+    "past_firm_limit": {
+      "rules_v1": 0.19192708333333333,
+      "oracle_severities": 0.23294270833333333,
+      "robust_scoring": 0.15065104166666668
+    }
   }
 }

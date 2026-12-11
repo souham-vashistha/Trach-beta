@@ -57,7 +57,7 @@ from urllib.parse import unquote, urlparse
 
 import numpy as np
 
-from .instrument.adaptive import (FIRM_BUDGET, KEYS, CohortPriors, Responses, RunningPriors, Session,
+from .instrument.adaptive import (KEYS, CohortPriors, Responses, RunningPriors, Session,
                                   _is_firm)
 from .instrument.items import (CONTENT, INSTRUMENT_VERSION, INTERESTS, INTRO, NOT_SURE, SECONDS, Item,
                                flex_item)

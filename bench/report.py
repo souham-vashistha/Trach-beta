@@ -57,8 +57,31 @@ def instrument_sections():
     p = ROOT / "bench" / "instrument_results.json"
     if not p.exists():
         return []
-    return ["### 12.10 Survey instrument (simulated respondents)\n",
-            "See `bench/instrument_results.json` and the summary in §4.7.\n"]
+    R = json.loads(p.read_text())
+    return [f"### 12.10 Survey instrument ({R['n']} simulated respondents, `bench/instrument_bench.py`)\n",
+            "Columns are noise scenarios: *realistic* = idealise 20%, slips 10%, not sure 3%, noisy "
+            "best-worst answers; the others switch on one source at a time. *flex_always* asks "
+            "flexibility whenever behaviour could affect a roommate (now the default).\n",
+            R["markdown"], ""]
+
+
+def scarcity_sections():
+    p = ROOT / "bench" / "scarcity_results.json"
+    if not p.exists():
+        return []
+    S = json.loads(p.read_text())
+    rows = []
+    for k, v in S.items():
+        f = v["past_firm_limit"]
+        rows.append([k, f"{100 * v['rules_v1']:.1f}%", f"{100 * v['oracle_severities']:.1f}%",
+                     f"{100 * v['robust_scoring']:.1f}%", f"{100 * f['rules_v1']:.1f}%",
+                     f"{100 * f['oracle_severities']:.1f}%", f"{100 * f['robust_scoring']:.1f}%"])
+    return ["### 12.13 Scarce pools: severities vs. robust scoring (4 seeds, simulated world)\n",
+            table(["Pool", "Disruption: rules v1", "…true severities", "…robust scoring",
+                   "Past true firm limit: rules v1", "…true severities", "…robust scoring"], rows),
+            "\nPlugging even the *true* outcome severities into the scoring weights makes tight pools "
+            "worse: the optimiser trades comfort in one channel for rooms closer to someone's real "
+            "dealbreaker in another. Robust scoring helps in every pool.\n"]
 
 
 def fairness_sections():
@@ -201,7 +224,7 @@ def main():
                           pw["rooms_per_arm_clustered"]]]))
         md.append("\nBaseline and ICC are assumptions to replace with pilot data.\n")
     md.append(f"*Benchmark wall time: {RES.get('wall_seconds', '?')} s on {RES['machine']['cpus']} cores.*")
-    md += learning_sections() + instrument_sections() + fairness_sections() + ope_sections()
+    md += learning_sections() + instrument_sections() + fairness_sections() + ope_sections() + scarcity_sections()
 
     body = "\n".join(md)
     doc = DOC.read_text()

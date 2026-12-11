@@ -252,13 +252,13 @@ The survey is built as an engine (`trach/instrument/`): items as data, best–wo
 
 | Measure | Result |
 |---|---|
-| Length | ~6 min, ~29 screens, ~47 taps |
+| Length | ~6 min, ~31 screens, ~49 taps (flexibility now always asked) |
 | Usual behaviour recovered, realistic noise | exact 72–80%, within one level 99–100% |
 | Firm limit present/absent correct | 96–100% |
-| Importance tiers vs. perfect-answer tiers | ~74% |
-| Rooms crossing a *true* firm limit when placed on realistic answers | ~17% (0% with exact answers) |
+| Importance tiers vs. perfect-answer tiers | ~73% (within one tier: 98%) |
+| Rooms crossing a *true* firm limit when placed on realistic answers | ~19% (0% with exact answers; 0% with noise in importance answers only) |
 
-The last row is the most important number in this document. A survey that is ~75–100% accurate item by item still produces a placement where roughly one room in six crosses a real dealbreaker. The optimiser exploits every reported limit to the full. That is why §5.6 (robust scoring) and §11 (week-2 correction) exist, and why survey quality is priority #1.
+The last row is the most important number in this document. A survey that is ~75–100% accurate item by item still produces a placement where roughly one room in five crosses a real dealbreaker. Noisy *importance* answers alone cause none of that: the damage comes from behaviour and limits. The optimiser exploits every reported limit to the full. That is why §5.6 (robust scoring) and §11 (week-2 correction) exist, and why survey quality is priority #1.
 
 **Languages:** English + Hindi at launch, then regional languages by partner demand; forward translation, back translation and cognitive interviews per language. **Accessibility:** WCAG 2.2 AA, screen-reader-tested, works on low-end Android over 3G.
 
@@ -510,8 +510,11 @@ Cost: at most ε extra friction by our own rules, which are themselves uncertain
    - The engine avoids exactly the rooms that would reveal severities.
    - With a few hundred noisy, partly missing outcomes, the fitted weights are unstable.
    - Even *perfectly* known severities barely change outcomes, because a rich pool lets the optimiser avoid most trade-offs altogether.
-2. **The trial's control arm is the best training data.** Random-ish placement produces the high-friction rooms the engine never chooses. Calibration trained on a pool-split intake recovers the true severities far better than calibration on the engine's own placements.
-3. **The gain from learning is small next to measurement and the week-2 loop.** Sequence the roadmap accordingly. Severities matter more in *scarce* pools (small hostels, many firm limits), so re-check this with real data.
+2. **The trial's control arm is the best training data.** Random-ish placement produces the high-friction rooms the engine never chooses. Severities learned from the engine's own placements were *anti-correlated* with the truth (rank correlation −0.11). Learned from a pool-split intake, the correlation was +0.50, and two pooled intakes gave the smallest error (§12.9).
+3. **The gain from learning is small next to measurement and the week-2 loop, and naive use is dangerous.** Sequence the roadmap accordingly.
+   - An earlier draft claimed severities matter more in *scarce* pools. The simulation says the opposite (§12.13). In a small hostel with many firm limits, plugging even the *true* severities into the scoring weights raised disruption by 1.9 points and moved more students past real dealbreakers. The optimiser trades comfort in one channel for rooms closer to a misreported limit in another.
+   - Robust scoring helped in every pool, cutting students past a true firm limit by about a third.
+   - **Rule:** don't copy outcome coefficients into burden weights. Learn a model of the *outcome itself*, including dealbreaker risk under misreporting. Adopt it only if it beats robust rules v1 prospectively (§9.5).
 4. **Non-response is outcome-dependent.** Unhappy students answer less, and nothing here corrects that. Chase follow-ups equally in both arms (§10.4), and treat the calibration as biased toward the responders.
 
 ### 9.5 Release process (model governance)
@@ -681,9 +684,136 @@ All drafts are within ε = 2% of the first (negative = slightly better: the solv
 Baseline and ICC are assumptions to replace with pilot data.
 
 *Benchmark wall time: 1700.0 s on 4 cores.*
-### 12.10 Survey instrument (simulated respondents)
+### 12.9 The learning loop in a simulated world (3 seeds × 600 students)
 
-See `bench/instrument_results.json` and the summary in §4.7.
+Students misreport (idealise 20%, slip 10%, over-claim flexibility 15%), keep 75% of commitments, and have true channel severities the engine does not know (sleep ≫ privacy). Outcome = probability a student reports recurring disruption at week 6 (`trach/sim/world.py`).
+
+| Policy | Students with recurring disruption | Students past a *true* firm limit |
+|---|---|---|
+| random placement | 36.2% | 33.5% |
+| rules v1 (equal severities) | 13.3% | 12.6% |
+| rules + oracle severities | 13.1% | 12.9% |
+| rules + calibrated severities (1 prior intake) | 12.8% | 11.6% |
+| robust scoring | 11.9% | 8.0% |
+| robust + week-2 re-agreement | 10.5% | 6.0% |
+| robust + re-agreement + swap exchange | 10.3% | 5.1% |
+| bound: honest answers, oracle severities | 6.9% | 3.2% |
+
+**Value of information:** which reporting problem costs the most (rules v1, same students):
+
+| World | Disruption | vs. baseline |
+|---|---|---|
+| baseline world | 13.3% | — |
+| no idealisation | 9.7% | -3.6 pts |
+| no random answer error | 11.2% | -2.1 pts |
+| no over-claimed flexibility | 12.7% | -0.6 pts |
+| commitments always kept | 11.9% | -1.4 pts |
+| no unknown answers | 12.2% | -1.1 pts |
+| lever: better instrument (idealise & error halved) | 10.2% | -3.0 pts |
+| lever: agreement raises keeping to 90% | 12.6% | -0.6 pts |
+| all reporting errors removed | 5.4% | -7.9 pts |
+
+**Which data teaches the system?** Stage-1 calibration trained on one intake, evaluated on the next:
+
+| Training data | Severity error (mean abs., normalised) | Rank correlation with truth | Next-intake disruption |
+|---|---|---|---|
+| deterministic optimum | 1.15 | -0.11 | 14.9% |
+| random among near-optimal drafts (K=5, eps=2%) | 0.69 | 0.38 | 14.2% |
+| pool split: half engine, half random (the trial) | 0.49 | 0.50 | 13.4% |
+| pool split, two intakes pooled | 0.39 | 0.40 | 13.5% |
+
+### 12.10 Survey instrument (500 simulated respondents, `bench/instrument_bench.py`)
+
+Columns are noise scenarios: *realistic* = idealise 20%, slips 10%, not sure 3%, noisy best-worst answers; the others switch on one source at a time. *flex_always* asks flexibility whenever behaviour could affect a roommate (now the default).
+
+| Metric | no_noise | realistic | slips_only | idealise_only | bws_noise_only | flex_always |
+|---|---|---|---|---|---|---|
+| Items per student, mean / p90 | 31.5 / 33 | 31.3 / 33 | 31.5 / 33 | 31.1 / 33 | 31.9 / 34 | 31.5 / 33 |
+| Estimated minutes, mean / p90 | 6.2 / 6.4 | 6.2 / 6.5 | 6.2 / 6.4 | 6.1 / 6.4 | 6.3 / 6.6 | 6.2 / 6.4 |
+| Taps, mean / p90 | 49.2 / 52 | 49.0 / 52 | 49.1 / 52 | 48.7 / 51 | 49.9 / 53 | 49.2 / 52 |
+| Students asked any flexibility item | 100% | 100% | 100% | 100% | 100% | 100% |
+| Flexibility items per student | 5.77 | 5.11 | 5.70 | 5.34 | 5.77 | 5.77 |
+| Truly flexible topics that were asked | 100% | 87% | 98% | 92% | 100% | 100% |
+| Flex floor exact when asked | 100% | 85% | 92% | 92% | 100% | 100% |
+| BWS tie-break screens per student | 0.71 | 1.12 | 0.72 | 0.71 | 1.07 | 0.71 |
+| Sleep-check prompt shown | 0.2% | 0.2% | 0.2% | 0.2% | 0.2% | 0.2% |
+| Own-vs-tolerance prompt shown | 5.2% | 6.6% | 7.4% | 4.6% | 5.2% | 5.2% |
+| Firm-limit resolution shown | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| Firm limits per student (truth -> measured) | 1.40 -> 1.40 | 1.40 -> 1.32 | 1.40 -> 1.36 | 1.40 -> 1.40 | 1.40 -> 1.40 | 1.40 -> 1.40 |
+| Tier agreement vs synthetic truth (all / intensity) | 75% / 75% | 65% / 66% | 74% / 75% | 75% / 75% | 66% / 66% | 75% / 75% |
+| Tier agreement within one tier | 100% | 98% | 100% | 100% | 98% | 100% |
+| Tier agreement vs oracle (BWS measurement only) | 100% | 73% | 99% | 100% | 75% | 100% |
+| Top-tier recall / precision vs truth | 69% / 94% | 65% / 88% | 69% / 93% | 69% / 94% | 66% / 89% | 69% / 94% |
+
+Per-topic recovery, exact / within one level (no_noise vs realistic):
+
+| Topic | behaviour | pref | acc | firm limit agrees | tier exact |
+|---|---|---|---|---|---|
+| late_activity | 100%/100% vs 77%/100% | 100%/100% vs 89%/99% | 100%/100% vs 98%/100% | 100% vs 100% | 77% vs 67% |
+| early_alarm | 100%/100% vs 77%/100% | 100%/100% vs 90%/99% | 100%/100% vs 97%/99% | 100% vs 99% | 77% vs 68% |
+| in_room_audio | 100%/100% vs 78%/99% | 100%/100% vs 90%/100% | 100%/100% vs 98%/100% | 100% vs 99% | 71% vs 64% |
+| guests | 100%/100% vs 79%/100% | 100%/100% vs 89%/100% | 100%/100% vs 99%/100% | 100% vs 99% | 76% vs 64% |
+| clutter | 100%/100% vs 73%/99% | 100%/100% vs 90%/99% | 100%/100% vs 98%/99% | 100% vs 99% | 75% vs 67% |
+| food | 100%/100% vs 73%/99% | 100%/100% vs 90%/99% | 100%/100% vs 95%/100% | 100% vs 96% | 76% vs 69% |
+| borrowing | 100%/100% vs 76%/100% | 100%/100% vs 92%/100% | 100%/100% vs 99%/100% | 100% vs 100% | 71% vs 61% |
+| fan_ac | 100%/100% vs 89%/100% | 100%/100% vs 100%/100% | 99%/99% vs 98%/99% | 100% vs 100% | 75% vs 62% |
+
+Matching on measured answers, rooms scored with the true answers:
+
+| Scenario | placed | rooms breaking a true firm limit | true mean burden | true p90 burden |
+|---|---|---|---|---|
+| placed on true answers | 500 | 0 / 229 | 1.85 | 4.00 |
+| placed on no_noise answers | 500 | 0 / 229 | 2.05 | 4.00 |
+| placed on realistic answers | 500 | 43 / 229 | 3.05 | 7.00 |
+| placed on slips_only answers | 500 | 15 / 229 | 2.49 | 5.00 |
+| placed on idealise_only answers | 500 | 32 / 229 | 2.40 | 5.00 |
+| placed on bws_noise_only answers | 500 | 0 / 229 | 2.11 | 4.00 |
+| placed on flex_always answers | 500 | 0 / 229 | 2.05 | 4.00 |
+
+### 12.11 Segregation audit (2 seeds × 600 students)
+
+Fictional opt-in group label correlated with diet (binary label, P(group 1 | vegetarian) = 0.7, overall share ~35%). Isolation index: 0 = as mixed as random placement, 1 = fully separated. Friction and firm-limit crossings are judged on everyone's full original answers, so switching a topic off shows its true cost.
+
+| Placement | Isolation index | Homogeneous rooms | Mean burden | Rooms crossing a firm limit |
+|---|---|---|---|---|
+| random placement | 0.031 | 49.6% | 6.38 | 51.1% |
+| Trach (all topics) | 0.203 | 58.5% | 1.59 | 0.0% |
+| Trach, 'Lights and activity late at night' switched off | 0.217 | 59.3% | 1.98 | 8.0% |
+| Trach, 'Early alarms and getting ready' switched off | 0.255 | 61.3% | 1.82 | 7.8% |
+| Trach, 'Calls, music or videos out loud in the room' switched off | 0.165 | 56.5% | 2.00 | 10.9% |
+| Trach, 'Friends dropping by the room' switched off | 0.227 | 59.8% | 1.93 | 11.1% |
+| Trach, 'Clutter in shared space' switched off | 0.259 | 61.5% | 1.97 | 10.2% |
+| Trach, 'Food kept or eaten in the room' switched off | 0.067 | 51.5% | 1.93 | 10.2% |
+| Trach, 'Using each other's things' switched off | 0.252 | 61.1% | 1.83 | 5.8% |
+| Trach, 'Fan / AC setting' switched off | 0.234 | 60.2% | 1.67 | 0.0% |
+| Trach, food kept as preference but no firm-limit option | 0.203 | 58.5% | 1.59 | 0.0% |
+
+### 12.12 Off-policy evaluation against known truth (400 students, K = 5 drafts)
+
+Logged: rules v1, one near-optimal draft at random. Each estimator predicts a candidate ruleset's true disruption rate without deploying it.
+
+| Candidate ruleset | Estimator | True disruption | Bias | RMSE |
+|---|---|---|---|---|
+| local change: fairness gamma 0.25 | Direct model | 12.9% | -3.5 pts | 3.9 pts |
+| local change: fairness gamma 0.25 | IPS | 12.9% | -3.8 pts | 5.3 pts |
+| local change: fairness gamma 0.25 | Self-normalised IPS | 12.9% | -3.5 pts | 4.2 pts |
+| local change: fairness gamma 0.25 | Doubly robust | 12.9% | -3.3 pts | 4.2 pts |
+| global change: robust scoring | Direct model | 12.0% | -1.2 pts | 2.4 pts |
+| global change: robust scoring | IPS | 12.0% | -9.5 pts | 9.6 pts |
+| global change: robust scoring | Self-normalised IPS | 12.0% | -2.6 pts | 4.9 pts |
+| global change: robust scoring | Doubly robust | 12.0% | -1.1 pts | 2.9 pts |
+
+*local change: fairness gamma 0.25*: overlap 92% of logged students, effective sample 248 of 312. *global change: robust scoring*: overlap 25% of logged students, effective sample 60 of 312.
+
+### 12.13 Scarce pools: severities vs. robust scoring (4 seeds, simulated world)
+
+| Pool | Disruption: rules v1 | …true severities | …robust scoring | Past true firm limit: rules v1 | …true severities | …robust scoring |
+|---|---|---|---|---|---|---|
+| rich pool: 600 students | 13.2% | 13.3% | 11.9% | 12.2% | 12.8% | 8.1% |
+| scarce pool: 120 students | 13.7% | 14.0% | 12.9% | 11.6% | 13.0% | 7.8% |
+| scarce pool: 120 students, firm limits x2 | 17.5% | 19.4% | 16.7% | 19.2% | 23.3% | 15.1% |
+
+Plugging even the *true* outcome severities into the scoring weights makes tight pools worse: the optimiser trades comfort in one channel for rooms closer to someone's real dealbreaker in another. Robust scoring helps in every pool.
 
 
 <!-- /BENCH -->
