@@ -217,12 +217,44 @@ def fairness(n=1000, seed=1):
 
 
 def robustness_and_stability(n=1000, seed=1):
+    """Place on *reported* answers, judge the chosen rooms on the *true* ones.
+
+    (An earlier version perturbed answers after placement, symmetrically, leaving limits and
+    flexibility untouched. That understated the risk ~10-20x, because the optimiser packs
+    students right up to their *reported* limits.)"""
+    from dataclasses import replace
+    from trach.sim.world import World, report, true_cohort
+    truth = true_cohort(n, seed)
+    rooms = make_rooms(n)
+    zero = World(idealise=0.0, noise=0.0, overclaim=0.0, unknown=0.0)
+    settings = {
+        "exact answers": zero,
+        "10% of answers off by one level (random)": replace(zero, noise=0.10),
+        "20% report one level tidier/quieter (idealisation)": replace(zero, idealise=0.20),
+        "realistic mix (idealise 20%, slips 10%, overclaim 15%, unknown 3%)": World(),
+    }
+    rows = []
+    for label, w in settings.items():
+        rep = report(truth, w, seed)
+        for policy, cfg in (("rules v1", None), ("robust scoring", ScoringConfig(robust_samples=8))):
+            groups = run_job(rep, rooms, cfg, time_limit=120).solve.groups
+            sc = Scorer(truth)
+            bad, burden = 0, []
+            for sz in (2, 3):
+                gl = [g for g in groups if len(g) == sz]
+                if gl:
+                    r = sc.score(np.array(gl))
+                    bad += int((~r.feasible).sum())
+                    burden.append(r.burden[r.feasible].ravel())
+            rows.append({"answers": label, "policy": policy,
+                         "rooms_crossing_true_firm_limit_pct": round(100 * bad / len(groups), 1),
+                         "true_mean_burden_feasible": round(float(np.concatenate(burden).mean()), 2)})
+            print("robustness", rows[-1], flush=True)
     c = make_cohort(n, seed=seed)
-    r = run_job(c, make_rooms(n), time_limit=120)
-    rob = [audit.robustness(c, r.solve.groups, rate, draws=10) for rate in (0.05, 0.10, 0.20)]
+    r = run_job(c, rooms, time_limit=120)
     ex = audit.exchange_blocking(r.scorer, r.solve.groups, sample=40_000)
-    print("robustness", rob, ex, flush=True)
-    return {"robustness": rob, "exchange_stability": ex}
+    print("exchange", ex, flush=True)
+    return {"misreporting": rows, "exchange_stability": ex}
 
 
 def exploration(n=1000, seed=1, k=5, eps=0.02):

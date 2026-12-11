@@ -177,3 +177,51 @@ def random_groups(n: int, rooms, seed: int, rows: np.ndarray | None = None):
                 out.append(tuple(sorted(pool[p:p + sz].tolist())))
                 p += sz
     return out
+
+
+def week2_profiles(truth: Cohort, reported: Cohort, groups, w: World, seed: int,
+                   pulse_rate: float = 0.7) -> tuple[Cohort, np.ndarray]:
+    """Week-2 pulse: responders correct their own answers after living them, and report
+    what their roommates actually do (roommate-reported behaviour corrects idealisation)."""
+    rng = np.random.default_rng(seed + 20_000)
+    resp = rng.random(truth.n) < pulse_rate
+    upd = reported.subset(np.arange(reported.n))
+    self_fix = resp
+    seen = np.zeros(truth.n, bool)
+    for g in groups:
+        for s in g:
+            if any(resp[o] for o in g if o != s):
+                seen[s] = True
+    upd.pref = np.where(self_fix[:, None], truth.pref, upd.pref).astype(np.int8)
+    upd.acc = np.where(self_fix[:, None], truth.acc, upd.acc).astype(np.int8)
+    upd.weight = np.where(self_fix[:, None], truth.weight, upd.weight).astype(np.int8)
+    fix_b = (self_fix | seen)[:, None]
+    upd.behaviour = np.where(fix_b, truth.behaviour, upd.behaviour).astype(np.int8)
+    upd.flex = np.where(fix_b, np.minimum(truth.flex, truth.behaviour), upd.flex).astype(np.int8)
+    upd.acc = np.maximum(upd.acc, upd.pref).astype(np.int8)
+    upd.validate()
+    return upd, resp
+
+
+def post_move_in(truth: Cohort, reported: Cohort, groups, w: World, seed: int, cfg=None,
+                 pulse_rate: float = 0.7, request_rate: float = 0.6, volunteer_rate: float = 0.08,
+                 swaps: bool = True) -> dict:
+    """Week 2: pulse -> renegotiate house rules with corrected info -> swap exchange.
+    Returns expected week-6 outcomes and what happened."""
+    from ..ops import apply_exchanges, swap_exchange
+    from ..scoring import Scorer
+    upd, resp = week2_profiles(truth, reported, groups, w, seed, pulse_rate)
+    sc_upd = Scorer(upd, cfg)
+    wk2 = realise(truth, Scorer(reported, cfg), groups, w, seed + 1)
+    rng = np.random.default_rng(seed + 30_000)
+    disrupted = np.zeros(truth.n, bool)
+    disrupted[wk2.rows] = wk2.y
+    req = np.flatnonzero(disrupted & resp & (rng.random(truth.n) < request_rate))
+    vol = np.flatnonzero(~disrupted & resp & (rng.random(truth.n) < volunteer_rate))
+    ex = swap_exchange(sc_upd, groups, req.tolist(), vol.tolist(), max_cycle=3) if swaps and len(req) else []
+    new = apply_exchanges(groups, ex)
+    out = expected_outcomes(truth, sc_upd, new, w, seed=seed)
+    out.update({"requests": int(len(req)), "exchanges": len(ex),
+                "students_moved": int(sum(len(e.movers) for e in ex)),
+                "requesters_helped": int(sum(1 for e in ex for s in e.movers if s in set(req.tolist())))})
+    return out

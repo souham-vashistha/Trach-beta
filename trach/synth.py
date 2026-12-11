@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .model import N_LEVELS, T, TOPIC_INDEX, UNKNOWN, Cohort
+from .model import N_LEVELS, T, TOPIC_INDEX, UNKNOWN, Cohort, firm_mask
 
 TI = TOPIC_INDEX
 
@@ -43,7 +43,7 @@ def make_cohort(n: int, seed: int = 0, unknown_rate: float = 0.03, max_firm: int
         L = N_LEVELS[t] - 1
         if t == TI["fan_ac"]:
             pref[:, t] = 0
-            acc[:, t] = rng.choice([1, 2, 3], n, p=[.35, .45, .2])  # tolerated distance from ideal
+            acc[:, t] = 4          # no limit unless spent from the firm-limit budget below
             continue
         if t == TI["early_alarm"]:   # early risers tolerate early alarms; owls hate them
             base = beh[:, t] + rng.normal(0.3, .6, n)
@@ -60,16 +60,20 @@ def make_cohort(n: int, seed: int = 0, unknown_rate: float = 0.03, max_firm: int
     for i in range(n):
         k = rng.binomial(max_firm, firm_rate)
         cands = [t for t in range(T) if t != TI["fan_ac"] and pref[i, t] < N_LEVELS[t] - 1]
+        cands.append(TI["fan_ac"])   # a strict fan/AC answer costs a firm limit too
         if veg[i] and TI["food"] in cands and rng.random() < 0.8:
             acc[i, TI["food"]] = 2           # "no non-veg in my room" - a common real limit
             k -= 1
             cands.remove(TI["food"])
         if k <= 0 or not cands:
             continue
-        gap = np.array([N_LEVELS[t] - 1 - pref[i, t] for t in cands], float)
+        gap = np.array([N_LEVELS[t] - 1 - pref[i, t] if t != TI["fan_ac"] else 1.5 for t in cands], float)
         pick = rng.choice(cands, size=min(k, len(cands)), replace=False, p=gap / gap.sum())
         for t in pick:
-            acc[i, t] = min(N_LEVELS[t] - 1, pref[i, t] + rng.choice([0, 1], p=[.4, .6]))
+            if t == TI["fan_ac"]:
+                acc[i, t] = rng.choice([1, 2], p=[.45, .55])
+            else:
+                acc[i, t] = min(N_LEVELS[t] - 1, pref[i, t] + rng.choice([0, 1], p=[.4, .6]))
 
     # Confirmed flexibility: how far down the student commits they can move.
     flex = beh.copy()
@@ -80,7 +84,7 @@ def make_cohort(n: int, seed: int = 0, unknown_rate: float = 0.03, max_firm: int
 
     # Importance tiers - firm topics are almost always top tier.
     weight = rng.choice(np.array([1, 2, 4], np.int8), (n, T), p=[.45, .35, .2])
-    weight = np.where(acc < (N_LEVELS - 1)[None, :], 4, weight).astype(np.int8)
+    weight = np.where(firm_mask(beh, acc), 4, weight).astype(np.int8)
 
     unk = rng.random((n, T)) < unknown_rate
     beh = np.where(unk, UNKNOWN, beh).astype(np.int8)

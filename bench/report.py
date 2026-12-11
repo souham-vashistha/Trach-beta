@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+
+import numpy as np
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +16,49 @@ def table(headers, rows):
     out = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
     return "\n".join(out)
+
+
+def learning_sections():
+    p = ROOT / "bench" / "learning_results.json"
+    if not p.exists():
+        return []
+    L = json.loads(p.read_text())
+    md = []
+    lad = L["ladder"]
+    policies = [k for k, v in lad[0].items() if isinstance(v, dict) and "student_disruption" in v]
+    mean = lambda k, m: float(np.mean([r[k][m] for r in lad]))  # noqa: E731
+    md.append(f"### 12.9 The learning loop in a simulated world ({len(lad)} seeds × {L['n_students']} students)\n")
+    md.append("Students misreport (idealise 20%, slip 10%, over-claim flexibility 15%), keep 75% of "
+              "commitments, and have true channel severities the engine does not know (sleep ≫ privacy). "
+              "Outcome = probability a student reports recurring disruption at week 6 (`trach/sim/world.py`).\n")
+    md.append(table(["Policy", "Students with recurring disruption", "Students past a *true* firm limit"],
+                    [[k, f"{100 * mean(k, 'student_disruption'):.1f}%",
+                      f"{100 * mean(k, 'students_past_true_firm_limit'):.1f}%"] for k in policies]))
+    voi = L["value_of_information"]
+    base = voi["baseline world"]["student_disruption"]
+    md.append("\n**Value of information:** which reporting problem costs the most (rules v1, same students):\n")
+    md.append(table(["World", "Disruption", "vs. baseline"],
+                    [[k, f"{100 * v['student_disruption']:.1f}%",
+                      "—" if k == "baseline world" else f"{100 * (v['student_disruption'] - base):+.1f} pts"]
+                     for k, v in voi.items()]))
+    ld = L.get("learning_data")
+    if ld:
+        md.append("\n**Which data teaches the system?** Stage-1 calibration trained on one intake, "
+                  "evaluated on the next:\n")
+        md.append(table(["Training data", "Severity error (mean abs., normalised)", "Rank correlation with truth",
+                         "Next-intake disruption"],
+                        [[k, f"{v['l1_error']:.2f}", f"{v['spearman']:.2f}", f"{100 * v['next_intake_disruption']:.1f}%"]
+                         for k, v in ld.items()]))
+    md.append("")
+    return md
+
+
+def instrument_sections():
+    p = ROOT / "bench" / "instrument_results.json"
+    if not p.exists():
+        return []
+    return ["### 12.10 Survey instrument (simulated respondents)\n",
+            "See `bench/instrument_results.json` and the summary in §4.7.\n"]
 
 
 def main():
@@ -89,16 +134,17 @@ def main():
                           f"{100 * r['share_zero']:.1f}%", r["gini"]] for r in fa]))
         md.append("")
     rb = RES.get("robustness")
-    if rb:
-        md.append("### 12.6 Robustness to misreporting, and exchange stability\n")
-        md.append(table(["Answer noise (each answer ±1 level with prob.)", "Rooms that would cross a firm limit (mean)", "p95 over draws"],
-                        [[f"{int(100 * r['noise_rate'])}%", f"{100 * r['rooms_broken_mean']:.1f}%",
-                          f"{100 * r['rooms_broken_p95']:.1f}%"] for r in rb["robustness"]]))
+    if rb and "misreporting" in rb:
+        md.append("### 12.6 Misreporting: placed on reported answers, judged on true answers (n = 1,000)\n")
+        md.append(table(["Reported answers", "Policy", "Rooms crossing a *true* firm limit", "True mean burden (feasible rooms)"],
+                        [[r["answers"], r["policy"], f"{r['rooms_crossing_true_firm_limit_pct']}%",
+                          r["true_mean_burden_feasible"]] for r in rb["misreporting"]]))
         ex = rb["exchange_stability"]
-        md.append(f"\nExchange stability: of {ex['checked']:,} sampled cross-room swaps, "
-                  f"**{ex['blocking_swaps']}** ({100 * ex['rate']:.2f}%) would make both swapping students strictly "
-                  f"better off without breaking any firm limit. These are the swap requests wardens will see; "
-                  f"the swap exchange (§11) turns them into approved moves.\n")
+        md.append(f"\nThe optimiser packs students right up to their *reported* limits, so small reporting "
+                  f"errors turn into real dealbreaker crossings. This, not solver quality, is the dominant "
+                  f"risk; §4 and §11 are the main defences.\n\nExchange stability: of {ex['checked']:,} sampled "
+                  f"cross-room swaps, **{ex['blocking_swaps']}** ({100 * ex['rate']:.2f}%) would make both swapping "
+                  f"students strictly better off without breaking any firm limit.\n")
     eo = RES.get("exploration")
     if eo:
         md.append("### 12.7 Exploration: diverse near-optimal drafts\n")
@@ -119,6 +165,7 @@ def main():
                           pw["rooms_per_arm_clustered"]]]))
         md.append("\nBaseline and ICC are assumptions to replace with pilot data.\n")
     md.append(f"*Benchmark wall time: {RES.get('wall_seconds', '?')} s on {RES['machine']['cpus']} cores.*")
+    md += learning_sections() + instrument_sections()
 
     body = "\n".join(md)
     doc = DOC.read_text()

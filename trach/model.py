@@ -74,6 +74,22 @@ INTENSITY = np.array([t.kind == "intensity" for t in TOPICS])
 N_LEVELS = np.array([t.n_levels for t in TOPICS])
 
 
+def firm_mask(behaviour: np.ndarray, acc: np.ndarray) -> np.ndarray:
+    """True where a student has a firm limit (it counts against the budget of 3).
+
+    intensity topic: some roommate level is "not OK" (acc below the top level).
+    shared setting : some setting is out of reach from the student's ideal, i.e.
+                     the tolerated distance doesn't cover the whole scale.
+    """
+    beh = np.asarray(behaviour)
+    acc = np.asarray(acc)
+    top = (N_LEVELS - 1)[None, :] if acc.ndim == 2 else (N_LEVELS - 1)
+    inten = INTENSITY[None, :] if acc.ndim == 2 else INTENSITY
+    reach = np.maximum(beh, top - beh)
+    shared_firm = (beh != UNKNOWN) & (acc < reach)
+    return np.where(inten, acc < top, shared_firm)
+
+
 @dataclass
 class Cohort:
     """Column-oriented cohort: one row per student, one column per topic."""
