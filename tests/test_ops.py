@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from trach.model import TOPIC_INDEX as TI
 from trach.ops import apply_exchanges, swap_exchange, validate_edit
@@ -70,3 +71,32 @@ def test_swap_exchange_never_crosses_firm_limits():
         gl = [g for g in new if len(g) == size]
         assert job.scorer.score(np.array(gl)).feasible.all()
     assert sorted(s for g in new for s in g) == sorted(s for g in job.solve.groups for s in g)
+
+
+def test_apply_exchanges_keeps_stayers_in_their_rooms():
+    """Regression: the new groups must replace the right rooms (stayers don't move)."""
+    c = blank(4)
+    t = TI["late_activity"]
+    c.behaviour[[0, 3], t] = c.flex[[0, 3], t] = 3
+    c.pref[[1, 2], t] = 0
+    c.pref[[0, 3], t] = 4
+    sc = Scorer(c)
+    groups = [(0, 1), (2, 3)]
+    ex = swap_exchange(sc, groups, requesters=[1], volunteers=[3])
+    new = apply_exchanges(groups, ex)
+    assert 0 in new[0] and 2 in new[1]          # stayers 0 and 2 keep their rooms
+    assert new == [(0, 3), (1, 2)]
+
+
+def test_validate_edit_reports_true_burden_change_for_movers():
+    c = make_cohort(120, seed=14)
+    job = run_job(c, make_rooms(120), time_limit=20)
+    groups = [g for g in job.solve.groups if len(g) == 2][:2]
+    a, b = groups[0][0], groups[1][0]
+    chk = validate_edit(job.scorer, groups, ("swap", a, b))
+    if not chk.allowed:
+        return
+    before = {s: float(x) for g in groups for s, x in zip(g, job.scorer.score(np.array([g])).burden[0])}
+    after = {s: float(x) for g in chk.new_groups for s, x in zip(g, job.scorer.score(np.array([g])).burden[0])}
+    for s, d in chk.burden_delta.items():
+        assert d == pytest.approx(after[s] - before[s], abs=0.051)

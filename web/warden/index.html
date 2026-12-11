@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trach warden console</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#grid">Skip to rooms</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="hostel-name">Loading hostel…</h1>
+      <p id="hostel-sub" class="sub"></p>
+    </div>
+    <dl class="tally" aria-label="Allocation summary">
+      <div><dt>Placed</dt><dd id="t-placed">–</dd></div>
+      <div><dt>Beds</dt><dd id="t-beds">–</dd></div>
+      <div><dt>Exceptions</dt><dd id="t-exceptions">–</dd></div>
+      <div><dt>Survey</dt><dd id="t-survey">–</dd></div>
+      <div><dt>Draft</dt><dd id="t-version">–</dd></div>
+    </dl>
+    <div class="actions">
+      <label class="mode">
+        <span class="visually-hidden">Run mode</span>
+        <select id="run-mode">
+          <option value="automatic">Automatic: groups and rooms</option>
+          <option value="manual">Manual: I assign rooms</option>
+        </select>
+      </label>
+      <button id="btn-run" class="btn">Run</button>
+      <button id="btn-rerun" class="btn" disabled>Rerun</button>
+      <button id="btn-approve" class="btn btn-primary" disabled>Approve…</button>
+      <button id="btn-log" class="btn btn-quiet" aria-haspopup="dialog">Activity log</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="layout">
+    <aside class="queue" aria-labelledby="queue-h">
+      <h2 id="queue-h">Exceptions</h2>
+      <p class="hint">Students the job could not place. Each has one primary reason; the reason decides what you do next.</p>
+      <div id="queue"></div>
+    </aside>
+
+    <section class="rooms" aria-labelledby="rooms-h">
+      <div class="rooms-head">
+        <h2 id="rooms-h">Rooms</h2>
+        <div class="filters" role="radiogroup" aria-label="Show rooms" id="filters"></div>
+        <label class="find">
+          <span class="visually-hidden">Find a student or room</span>
+          <input id="find" type="search" placeholder="Find student or room" autocomplete="off">
+        </label>
+      </div>
+      <div id="grid" class="grid" tabindex="-1"></div>
+      <div id="editbar" class="editbar" hidden aria-live="polite"></div>
+    </section>
+
+    <aside class="panel" aria-label="Details">
+      <div class="tabs" role="tablist" aria-label="Panel">
+        <button role="tab" id="tab-room" aria-selected="true" aria-controls="pane-room">Room card</button>
+        <button role="tab" id="tab-swaps" aria-selected="false" aria-controls="pane-swaps" tabindex="-1">Swap requests</button>
+      </div>
+      <div id="pane-room" role="tabpanel" aria-labelledby="tab-room" class="pane"></div>
+      <div id="pane-swaps" role="tabpanel" aria-labelledby="tab-swaps" class="pane" hidden></div>
+    </aside>
+  </main>
+
+  <dialog id="log" class="drawer" aria-labelledby="log-h">
+    <div class="drawer-head">
+      <h2 id="log-h">Activity log</h2>
+      <button class="btn btn-quiet" data-close>Close</button>
+    </div>
+    <p class="hint">Every action on this draft, newest first. Overrides carry the reason you gave.</p>
+    <div id="log-body"></div>
+  </dialog>
+
+  <dialog id="modal" class="modal" aria-labelledby="modal-h">
+    <h2 id="modal-h"></h2>
+    <div id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

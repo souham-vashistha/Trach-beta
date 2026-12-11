@@ -27,7 +27,7 @@ The simulations in §12.9–12.10 changed the order of priorities in an earlier 
 3. **Score rooms, not pairs, and plan for misreporting.**
    - Treat each room as a negotiation over house rules, and model load that adds up (guests, noise). A sum-of-pairs model put students in triples past a firm limit (§12.4).
    - The optimiser packs students right up to their *reported* limits, so small reporting errors become real dealbreaker crossings (§12.6).
-   - **Robust scoring** (rooms are scored under plausible "what they really meant" versions of the answers) reduces those crossings at almost no cost. It is on by default. *(§5)*
+   - **Robust scoring** (rooms are scored under plausible "what they really meant" versions of the answers) reduces those crossings at almost no cost in friction. It is the recommended production setting; in the reference engine it is opt-in (`ScoringConfig.robust_samples`) because it makes placement about 4× slower. *(§5)*
 4. **Optimise the whole hostel; this part is solved.**
    - Coverage first, then friction with a mild fairness penalty (§12.5b).
    - Exact pair scoring, and shortlisted triples that lose nothing measurable (§12.2–12.3).
@@ -315,7 +315,7 @@ Triples carry a social risk that pairs don't: two similar people bond and the th
   - over-claimed flexibility;
   - commitments that aren't kept.
 
-  The room's cost blends in the expected cost over those versions, and a version that crosses a firm limit is charged heavily. Rooms that only work if everyone answered exactly right become expensive, so the optimiser stops packing students against their reported limits. Measured (§12.6, §12.9): fewer students end up past a true firm limit, at very little cost. It is on by default.
+  The room's cost blends in the expected cost over those versions, and a version that crosses a firm limit is charged heavily. Rooms that only work if everyone answered exactly right become expensive, so the optimiser stops packing students against their reported limits. Measured (§12.6, §12.9): fewer students end up past a true firm limit, at very little friction cost. It is recommended for production; in the reference engine it is opt-in (`ScoringConfig.robust_samples = 8`) because it makes placement about 4× slower.
 - **The prior is learnable.** Week-2 roommate reports (§11) measure, per topic, how far students' self-reports sit from what their roommates observe. That updates the reporting-error prior for the next intake. Learning severities, by contrast, needs trial data (§9).
 - **Fragile rooms are flagged for wardens:** rooms that cross a firm limit in many sampled versions.
 

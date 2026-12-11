@@ -90,6 +90,11 @@ def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
     else:
         raise ValueError(edit)
     reasons, delta, ok = [], {}, True
+    before = {}
+    for r in touched:
+        g_old = groups[r]
+        if len(g_old) in (2, 3):
+            before.update(zip(g_old, map(float, scorer.score(np.array([g_old])).burden[0])))
     for r in touched:
         g_old, g_new = groups[r], new[r]
         if len(g_new) not in (2, 3):
@@ -103,9 +108,8 @@ def validate_edit(scorer: Scorer, groups, edit: tuple) -> EditCheck:
             continue
         if s_new.review[0]:
             reasons.append(f"room {r}: only works if unknown answers are benign — needs follow-up")
-        old_b = dict(zip(g_old, scorer.score(np.array([g_old])).burden[0])) if len(g_old) in (2, 3) else {}
         for s, b in zip(g_new, s_new.burden[0]):
-            delta[s] = round(float(b - old_b.get(s, 0.0)), 1)
+            delta[s] = round(float(b - before.get(s, 0.0)), 1)
     if ok and not reasons:
         worse = {s: d for s, d in delta.items() if d > 0}
         reasons.append("OK" + (f"; adds burden for {', '.join(scorer.c.ids[s] for s in worse)}" if worse else ""))
@@ -201,7 +205,9 @@ def swap_exchange(scorer: Scorer, groups, requesters, volunteers=(), max_cycle: 
             if not ok:
                 break
         if ok:
-            valid.append(Exchange(cyc, tuple(where[s] for s in cyc), [g for _, g in ng], gain))
+            # ng[k] is the new group for the room of cyc[k+1]; store rooms in the same order
+            # so apply_exchanges puts each new group behind the right door.
+            valid.append(Exchange(cyc, tuple(r for r, _ in ng), [g for _, g in ng], gain))
     if not valid:
         return []
 
