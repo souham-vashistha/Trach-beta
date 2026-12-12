@@ -41,10 +41,13 @@
       timeLeft: "About {n} min left",
       timeLeftShort: "Under a minute left",
       progressText: "{time}: {title}. {left}",
-      times: ["Morning", "Afternoon", "Evening", "Night"],
-      chapterTitles: ["Your usual week", "What you can live with", "What bothers you most", "Promises, and about you"],
+      times: ["Morning", "Afternoon", "Evening", "Night", "Bedtime"],
+      chapterTitles: ["Getting up", "Around the room", "Friends and noise", "Lights out", "Before you sleep"],
       roomReady: "Your room is ready",
-      unlocks: ["Morning done. Your bed is in.", "Afternoon done. A desk and a lamp.", "Evening done. A shelf goes up.", "Night done. Here's your room key."],
+      unlocks: ["Morning done. Your bed is in.", "Afternoon done. A desk and a lamp.", "Evening done. A shelf goes up.",
+        "Night done. The fan's up.", "All done. Here's your room key."],
+      details: "Details",
+      firmTag: "firm limit",
       editing: "Changing an answer",
       notSureNote: "",
       next: "Next",
@@ -140,8 +143,9 @@
   };
 
   // ---------------------------------------------------------------- the room (line art that fills in with progress)
-  // got: number of chapters finished (0..4). Unfinished pieces show as faint dashed outlines.
-  const SKY = ["#ffe6a6", "#cfe2fa", "#f7c9a3", "#2e3876", "#2e3876"];
+  // got: number of chapters finished (0..NCH). Unfinished pieces show as faint dashed outlines.
+  const NCH = 5;                       // morning, afternoon, evening, night, bedtime (items.STORY)
+  const SKY = ["#ffe6a6", "#cfe2fa", "#f7c9a3", "#2e3876", "#2e3876", "#2e3876"];
   function roomSVG(got, sky, cls) {
     const part = (i, body) => `<g class="${got > i ? "got" : "todo"}${got === i + 1 ? " new" : ""}">${body}</g>`;
     const night = sky >= 3;
@@ -156,7 +160,8 @@
       ${part(0, '<path d="M10 80v-6h44v6M10 74v-8h44v8"/><path d="M13 66v-4c0-1.5 1-2.5 2.5-2.5h7c1.5 0 2.5 1 2.5 2.5v4"/><path d="M27 66c4-2 12-2.5 27-1"/>')}
       ${part(1, '<path d="M60 58h24M62 58v22M82 58v22M64 66h16"/><path d="M78 58v-9l-6-6"/><path d="M68 41l5-3 3 5z"/>')}
       ${part(2, '<path d="M52 30h30"/><path d="M55 30v-9M58 30v-11M61.5 30v-8l2.5-1 2 9"/><path d="M73 30v-4h6v4M76 26c-3-3-2-6 0-7 2 1 3 4 0 7"/>')}
-      ${part(3, '<path d="M99 42.5v2.5"/><circle cx="99" cy="47.6" r="2.4"/><path d="M99 50v7M99 54.5h2M99 57h2"/>')}
+      ${part(3, '<path d="M66 8v5"/><circle cx="66" cy="14.5" r="1.6"/><path d="M53 14.5h11.4M67.6 14.5H79"/>')}
+      ${part(4, '<path d="M99 42.5v2.5"/><circle cx="99" cy="47.6" r="2.4"/><path d="M99 50v7M99 54.5h2M99 57h2"/>')}
     </svg>`;
   }
 
@@ -265,16 +270,16 @@
     const day = $("day");
     if (!screen) { day.hidden = true; return; }
     day.hidden = false;
-    const ch = Math.min(screen.chapter, 3);
+    const ch = Math.min(screen.chapter, NCH - 1);
     const editing = screen.item && screen.item.editing;
-    const done = screen.chapter >= 4;
+    const done = screen.chapter >= NCH;
     const p = screen.progress || {};
     const left = p.seconds_left < 60 ? t("timeLeftShort") : t("timeLeft", { n: p.minutes_left });
     $("chapter").textContent = editing ? t("editing") : done ? t("roomReady") : t("chapterTitles")[ch];
     const sub = $("time-left");
     sub.classList.remove("unlocked");
     sub.textContent = editing || done ? "" : `${t("times")[ch]}. ${left}`;
-    $("room-mini").innerHTML = roomSVG(screen.chapter, Math.min(screen.chapter, 4), "room room-s");
+    $("room-mini").innerHTML = roomSVG(screen.chapter, Math.min(screen.chapter, NCH), "room room-s");
     const track = $("track");
     track.replaceChildren();
     track.setAttribute("role", "progressbar");
@@ -286,7 +291,7 @@
       const fill = done || i < screen.chapter ? 1 : i === screen.chapter ? (p.chapter_fraction || 0) : 0;
       track.append(h("div", { class: "seg" + (i === ch && !done ? " now" : "") },
         h("span", { class: "bar" }, h("span", { class: "fill", style: `width:${Math.round(fill * 100)}%` })),
-        h("span", { class: "seg-label" }, i === 0 ? h("span", { html: ICONS.sun }) : null, name, i === 3 ? h("span", { html: ICONS.moon }) : null)));
+        h("span", { class: "seg-label" }, i === 0 ? h("span", { html: ICONS.sun }) : null, name, i === NCH - 1 ? h("span", { html: ICONS.moon }) : null)));
     });
     const back = $("back");
     const canBack = editing || screen.can_go_back;
@@ -301,8 +306,8 @@
     });
     // unlock moment: a chapter finished since we last looked (progress only)
     const unlock = $("unlock");
-    if (!editing && screen.chapter > S.got && S.got < 4) {
-      const msg = t("unlocks")[Math.min(screen.chapter, 4) - 1];
+    if (!editing && screen.chapter > S.got && S.got < NCH) {
+      const msg = t("unlocks")[Math.min(screen.chapter, NCH) - 1];
       unlock.textContent = msg;
       sub.replaceChildren(h("span", { html: ICONS.tick }), msg);
       sub.classList.add("unlocked");
@@ -605,40 +610,47 @@
   // ---------------------------------------------------------------- reveal: the house rules card
   async function showReveal() {
     const sum = await api(`/api/session/${S.token}/summary`);
-    const firstReveal = S.got < 4;
-    setDay({ chapter: 4, progress: { fraction: 1 }, item: null, can_go_back: false }, { noBack: true, keepUnlock: firstReveal });
-    S.got = 4;
+    const firstReveal = S.got < NCH;
+    setDay({ chapter: NCH, progress: { fraction: 1 }, item: null, can_go_back: false }, { noBack: true, keepUnlock: firstReveal });
+    S.got = NCH;
+    // Structured roles from the engine (profile.summary_fields): one compact line per topic
+    // (what you usually do), its details - ideal rule, firm limit, promise - behind a tap.
     const groups = [];
     const about = [];
     let most = null;
     for (const f of sum.fields) {
       if (f.topic) {
         let g = groups.find((x) => x.topic === f.topic);
-        if (!g) groups.push((g = { topic: f.topic, label: f.topic_label, lines: [] }));
-        const prefix = f.topic_label + ": ";
-        g.lines.push({ ...f, text: f.text.startsWith(prefix) ? f.text.slice(prefix.length) : f.text });
-      } else if (f.editable) about.push(f);
-      else most = f;
+        if (!g) groups.push((g = { topic: f.topic, label: f.label, main: null, details: [] }));
+        if (f.role === "self") g.main = f; else g.details.push(f);
+      } else if (f.role === "importance") most = f;
+      else about.push(f);
     }
-    const line = (f) => {
-      if (!f.editable) return h("li", { class: "rule-line fixed" }, h("span", {}, f.text), h("span", { class: "fixed-note" }, t("notEditable")));
-      const firm = /^firm limit/i.test(f.text);
-      return h("li", {}, h("button", { type: "button", class: "rule-line" + (f.sub ? " sub" : "") + (firm ? " firm" : ""),
-        onclick: () => run(async () => showScreen(await api(`/api/session/${S.token}/edit`, { field_id: f.field_id }))) },
-        h("span", { class: "rule-text" }, h("span", { class: "visually-hidden" }, t("change") + ": "), f.text),
-        h("span", { class: "rule-edit", html: ICONS.edit })));
+    const editBtn = (f, text, cls) => h("button", { type: "button", class: "rule-line" + (cls ? " " + cls : ""),
+      onclick: () => run(async () => showScreen(await api(`/api/session/${S.token}/edit`, { field_id: f.field_id }))) },
+      h("span", { class: "rule-text" }, h("span", { class: "visually-hidden" }, t("change") + ": "), text),
+      h("span", { class: "rule-edit", html: ICONS.edit }));
+    const line = (f, text, cls) => f.editable ? h("li", {}, editBtn(f, text, cls))
+      : h("li", { class: "rule-line fixed" }, h("span", {}, text), h("span", { class: "fixed-note" }, t("notEditable")));
+    const topicBlock = (g) => {
+      const firm = g.details.some((d) => d.role === "firm");
+      return h("div", { class: "rule" },
+        h("h3", { class: "rule-head" }, h("span", { class: "scene-ic", html: ICONS[g.topic] || "" }), g.label,
+          firm ? h("span", { class: "firm-tag" }, t("firmTag")) : null),
+        h("ul", {}, g.main ? line(g.main, g.main.text) : null),
+        g.details.length ? h("details", { class: "rule-more" }, h("summary", {}, t("details")),
+          h("ul", {}, g.details.map((d) => line(d, d.text, "sub" + (d.role === "firm" ? " firm" : ""))))) : null);
     };
     const today = new Date().toLocaleDateString(lang === "en" ? "en-IN" : lang, { day: "numeric", month: "short", year: "numeric" });
     const card = h("section", { class: "rules-card" + (firstReveal ? " reveal" : ""), "aria-labelledby": "card-title" },
       h("div", { class: "card-top" },
-        h("span", { html: roomSVG(4, 4, "room room-m") }),
+        h("span", { html: roomSVG(NCH, NCH, "room room-m") }),
         h("div", {}, h("h2", { id: "card-title", class: "card-title" }, t("cardTitle")),
           h("p", { class: "soft small" }, sum.roll_number ? `${t("rollNo", { roll: sum.roll_number })}. ${today}` : today))),
-      groups.map((g) => h("div", { class: "rule" },
-        h("h3", { class: "rule-head" }, h("span", { class: "scene-ic", html: ICONS[g.topic] || "" }), g.label),
-        h("ul", {}, g.lines.map(line)))),
-      most ? h("div", { class: "rule" }, h("ul", {}, line(most))) : null,
-      h("div", { class: "rule" }, h("h3", { class: "rule-head" }, t("aboutYou")), h("ul", {}, about.map(line))));
+      groups.map(topicBlock),
+      most ? h("div", { class: "rule" }, h("ul", {}, line(most, `${most.label}: ${most.text}`))) : null,
+      h("div", { class: "rule" }, h("h3", { class: "rule-head" }, t("aboutYou")),
+        h("ul", {}, about.map((f) => line(f, `${f.label}: ${f.text}`)))));
     paint([
       h("h1", {}, t("revealTitle")),
       h("p", { class: "lead" }, t("revealIntro")),
@@ -653,7 +665,7 @@
     $("unlock").textContent = "";
     store.set("trach.token", null);       // a later visit starts fresh; the answers are already sent
     paint([
-      h("div", { class: "hero", html: roomSVG(4, 4, "room room-l") }),
+      h("div", { class: "hero", html: roomSVG(NCH, NCH, "room room-l") }),
       h("h1", {}, t("doneTitle")),
       h("p", { class: "lead" }, t("doneBody")),
       conf.guardian_note ? h("div", { class: "guardian" }, h("p", {}, conf.guardian_note), h("p", { class: "stub" }, t("stubTag"))) : null,

@@ -16,7 +16,7 @@ from trach.instrument.adaptive import FIRM_BUDGET, KEYS
 from trach.instrument.items import Item, Option
 from trach.instrument.respondent import NO_NOISE, REALISTIC, SimulatedRespondent, run_session
 from trach.model import INTENSITY, N_LEVELS, TOPIC_INDEX as TI
-from trach.student_api import SurveyService, responses_json, serve
+from trach.student_api import DONE, SurveyService, responses_json, serve
 from trach.synth import make_cohort
 
 
@@ -140,7 +140,7 @@ def test_http_session_matches_engine_session_for_simulated_respondent(svc, base,
         assert it["kind"] != "behaviour" or it["scene"], "every behaviour screen carries its scene line"
         value = to_json(resp.respond(item_from_json(it)))
         screen = ok(base, f"/api/session/{tok}/answer", {"item_id": it["id"], "value": value})
-    assert screen["done"] and screen["chapter"] == 4
+    assert screen["done"] and screen["chapter"] == DONE
     assert {"behaviour", "tolerance", "bws"} <= kinds
     summary = ok(base, f"/api/session/{tok}/summary")
     assert summary["fields"] and all(f["text"] for f in summary["fields"])
@@ -166,19 +166,19 @@ def test_progress_estimate_is_honest_and_does_not_reward_quiet_answers(base):
     tok, s0 = start(base)
     left0 = s0["progress"]["seconds_left"]
     assert 5 * 60 <= left0 <= 8 * 60
-    a = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:late_activity", "value": 0})
+    a = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:early_alarm", "value": 0})
     ok(base, f"/api/session/{tok}/back", {})
-    b = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:late_activity", "value": 4})
-    # while behaviour is still being asked, a quieter answer does not shorten the estimate
+    b = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:early_alarm", "value": 4})
+    # until the topic is finished, a quieter answer does not shorten the estimate
     assert a["progress"]["seconds_left"] == b["progress"]["seconds_left"] < left0
 
 
 def test_back_undoes_last_answer_and_prefills_it(base):
     tok, s = start(base)
-    s = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:late_activity", "value": 2})
-    assert s["item"]["id"] == "beh:early_alarm" and s["can_go_back"]
+    s = ok(base, f"/api/session/{tok}/answer", {"item_id": "beh:early_alarm", "value": 2})
+    assert s["item"]["id"] == "tol:early_alarm" and s["can_go_back"]
     s = ok(base, f"/api/session/{tok}/back", {})
-    assert s["item"]["id"] == "beh:late_activity"
+    assert s["item"]["id"] == "beh:early_alarm"
     assert s["item"]["has_previous"] and s["item"]["previous"] == 2
     assert not s["can_go_back"]
     status, err = call(base, f"/api/session/{tok}/back", {})
@@ -345,11 +345,11 @@ def test_validation_errors_return_400_with_human_message(base):
     tok, s = start(base)
     p = f"/api/session/{tok}/answer"
     cases = [
-        ({"item_id": "beh:late_activity", "value": 9}, 400),
-        ({"item_id": "beh:late_activity", "value": True}, 400),
-        ({"item_id": "beh:late_activity", "value": 1.0}, 400),
-        ({"item_id": "beh:late_activity", "value": "2"}, 400),
-        ({"item_id": "beh:late_activity"}, 400),
+        ({"item_id": "beh:early_alarm", "value": 9}, 400),
+        ({"item_id": "beh:early_alarm", "value": True}, 400),
+        ({"item_id": "beh:early_alarm", "value": 1.0}, 400),
+        ({"item_id": "beh:early_alarm", "value": "2"}, 400),
+        ({"item_id": "beh:early_alarm"}, 400),
         ({"item_id": "beh:guests", "value": 1}, 409),          # not the open question
     ]
     for body, code in cases:
@@ -369,11 +369,11 @@ def test_validation_errors_return_400_with_human_message(base):
     status, err = call(base, f"/api/session/{tok}/submit", {})
     assert status == 409 and "questions left" in err["error"]
     # ruler and best-worst
-    s = drive_http(base, tok, s, neutral(), steps=8)
-    assert s["item"]["id"] == "tol:late_activity"
+    s = drive_http(base, tok, s, neutral(), steps=1)          # the day starts with the alarm
+    assert s["item"]["id"] == "tol:early_alarm"
     for v, msg in (([3, 1], "at or before"), ([0, 5], "off the end"), ([0], "Tap"), (["0", 4], "Tap"),
                    (None, None)):
-        status, err = call(base, p, {"item_id": "tol:late_activity", "value": v})
+        status, err = call(base, p, {"item_id": "tol:early_alarm", "value": v})
         if v is None:      # "Not sure" is allowed on the ruler
             assert status == 200
             ok(base, f"/api/session/{tok}/back", {})
@@ -410,20 +410,31 @@ def test_submitted_answers_are_locked(base):
 
 
 def test_chapters_follow_progress_only(base):
-    """Two students who answer differently are in the same chapter at the same point."""
-    seq = []
+    """The chapter (time of day) a student is in depends on which topic they are on, never
+    on what they answered: a quiet and a loud student see the same chapter on every topic's
+    first screen, following the story order, and both end in the same final chapter.
+    (Their screen counts can differ: louder habits get promise questions.)"""
+    from trach.instrument.items import STORY
+    expected = {k: i for i, (_, ks) in enumerate(STORY) for k in ks}
+    seen = []
     for level in (0, 4):
         tok, s = start(base)
-        chapters = []
-        fn = neutral({f"beh:{k}": min(level, int(N_LEVELS[TI[k]] - 1)) for k in KEYS
-                      if INTENSITY[TI[k]] and k not in ("late_activity", "early_alarm")})
-        for _ in range(22):            # 8 behaviour, 8 tolerance, 6 best-worst: same for everyone
-            chapters.append((s["item"]["kind"], s["chapter"]))
-            s = ok(base, f"/api/session/{tok}/answer", {"item_id": s["item"]["id"], "value": fn(s["item"])})
-        seq.append(chapters)
-    for a, b in zip(*seq):
-        assert a == b
-    assert [c for _, c in seq[0]] == [0] * 8 + [1] * 8 + [2] * 6
+        firsts = {}
+        fn = neutral({f"beh:{k}": min(level, int(N_LEVELS[TI[k]] - 1)) for k in KEYS if INTENSITY[TI[k]]})
+        for _ in range(200):
+            if s["done"]:
+                break
+            it = s["item"]
+            if it["kind"] == "behaviour":
+                firsts[it["topic"]] = s["chapter"]
+                assert it["scene"], "each topic's first screen carries its scene line"
+            elif it["kind"] in ("tolerance", "flex"):
+                assert not it["scene"], "the scene line is shown once per topic"
+            s = ok(base, f"/api/session/{tok}/answer", {"item_id": it["id"], "value": fn(it)})
+        assert s["done"] and s["chapter"] == DONE
+        assert firsts == expected
+        seen.append(firsts)
+    assert seen[0] == seen[1]
 
 
 def test_static_app_is_served_and_small(base):
