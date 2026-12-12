@@ -188,8 +188,7 @@ def test_flex_answer_is_stored_as_committed_floor():
 def test_sleep_consistency_prompt_fires_and_can_be_kept_or_edited():
     s = drive(Session(FLAT), {"beh:late_activity": 4, "beh:early_alarm": 4})
     log = ids_of(s)
-    # morning comes first now, so the check fires right after the (night) lights-off answer
-    assert log.index("confirm:sleep") == log.index("beh:late_activity") + 1
+    assert log.index("confirm:sleep") == log.index("beh:early_alarm") + 1
     assert "confirmed:sleep" in s.responses().flags
     # edit path, but the student re-enters the same answer: asked once more, then never again
     s = drive(Session(FLAT), {"beh:late_activity": 4, "beh:early_alarm": 4,
@@ -281,7 +280,7 @@ def test_summary_text_reads_back_limits_and_commitments():
                               "tol:food": (1, 2)})
     text = summary_text(s)
     assert text.startswith("Here's what we understood:")
-    assert "firm limit \u2013 the loosest rule you can accept: vegetarian food only" in text
+    assert "firm limit - the loosest rule you can accept: vegetarian food only" in text
     assert "be done by 23:30" in text
     editable = {f.item_id for f in summary_fields(s) if f.item_id}
     assert {"beh:late_activity", "tol:food", "flex:late_activity"} <= editable

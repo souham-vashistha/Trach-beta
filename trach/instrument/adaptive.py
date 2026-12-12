@@ -1,24 +1,12 @@
 """Deterministic survey session: which screen comes next, and what the answers mean.
 
-Order (design §4.5): one day in the hostel, topic by topic (``items.STORY``)
+Order (design §4.5):
 
-    morning:   early_alarm
-    afternoon: clutter, borrowing, food
-    evening:   guests, in_room_audio
-    night:     late_activity, fan_ac
-        each topic: behaviour -> tolerance -> flexibility (only where it matters)
-    [firm-limit resolution, after the last topic]
-    bedtime:   best-worst screens (6, + up to 2 tie-breaks) -> sociability
-               -> conflict style -> interests
+    behaviour (8 story scenes) -> tolerance (8) -> [firm-limit resolution]
+    -> best-worst screens (6, + up to 2 tie-breaks) -> flexibility (only where it
+    matters) -> sociability -> conflict style -> interests
 
 with gentle confirm screens inserted right after the answer that triggers them.
-The firm-limit resolution waits until every topic has been seen: resolving as soon as
-a fourth limit appears would make the student give one up before meeting the topics
-later in the day, so topics early in the story would keep their limits more often.
-
-Editing: ``reopen(item_id)`` shows an earlier item again once the session is complete
-(the completion summary); ``undo()`` takes back the last answer (a "back" button).
-Both keep the session deterministic: undo replays the log.
 
 Adaptive rules
   * Flexibility for topic t is asked only if the student's behaviour exceeds a
@@ -67,9 +55,9 @@ import numpy as np
 
 from ..model import INTENSITY, N_LEVELS, T, TOPIC_INDEX, TOPICS, UNKNOWN, firm_mask
 from . import bws
-from .items import (CONTENT, FIXED_SECONDS, INSTRUMENT_VERSION, INTERESTS, NOT_SURE, REVIEW_SECONDS, SECONDS,
-                    STORY, STORY_ORDER, Item, behaviour_item, bws_item, confirm_item, conflict_item,
-                    firm_resolve_item, flex_item, interests_item, sociability_item, tolerance_item)
+from .items import (CONTENT, FIXED_SECONDS, INSTRUMENT_VERSION, INTERESTS, NOT_SURE, Item,
+                    behaviour_item, bws_item, confirm_item, conflict_item, firm_resolve_item,
+                    flex_item, interests_item, sociability_item, tolerance_item)
 
 FIRM_BUDGET = 3
 TAU_QUANTILE = 0.0   # was 0.3: gating saved ~20 s but cost ~7% true burden (bench/instrument_bench)
@@ -80,12 +68,6 @@ LIGHTS_OFF_HOUR = (22.0, 23.0, 24.0, 25.0, 26.0)
 ALARM_HOUR = (8.5, 7.5, 6.5, 5.5, 4.5)
 EDITABLE = ("behaviour", "tolerance", "flex", "sociability", "conflict_style", "interests")
 KEYS = tuple(t.key for t in TOPICS)
-# Expected share of intensity topics that get a flexibility screen (measured ~0.7 with
-# TAU_QUANTILE = 0). The time estimate charges this expectation for every topic not yet
-# finished, so answering a quieter habit never makes "time left" drop on the spot.
-EXPECTED_FLEX_RATE = 0.7
-EXPECTED_TIEBREAK = 1
-_CHAPTER_OF = {k: i for i, (_, ks) in enumerate(STORY) for k in ks}
 _LATE, _ALARM = TOPIC_INDEX["late_activity"], TOPIC_INDEX["early_alarm"]
 
 
@@ -193,8 +175,6 @@ class Session:
     def __init__(self, priors: CohortPriors | None = None, *, seed: int | None = None,
                  design: bws.Design = bws.DEFAULT_DESIGN, firm_budget: int = FIRM_BUDGET,
                  max_tiebreak: int = bws.MAX_TIEBREAK, tier_quota: tuple[int, int] = bws.TIER_QUOTA):
-        self._init = dict(priors=priors, seed=seed, design=design, firm_budget=firm_budget,
-                          max_tiebreak=max_tiebreak, tier_quota=tier_quota)
         self.priors = priors or DEFAULT_PRIORS
         self.firm_budget = firm_budget
         self.max_tiebreak = max_tiebreak
@@ -220,8 +200,6 @@ class Session:
         self.seconds = 0.0
         self.taps = 0
         self._current: Item | None = None
-        self._reopened = False
-        self.in_review = False        # has reached the end once (later screens are edits)
 
     # ------------------------------------------------------------ flow
 
@@ -231,105 +209,7 @@ class Session:
             self._current = self._compute_next()
             if self._current is not None:
                 self.asked[self._current.id] = self._current
-            else:
-                self.in_review = True
         return self._current
-
-    @property
-    def reopened(self) -> bool:
-        """True while an earlier item is shown again for editing."""
-        return self._reopened
-
-    def reopen(self, item_id: str | None) -> Item | None:
-        """Show an earlier, editable item again (e.g. tapped on the completion summary).
-        ``None`` cancels. Only once the session is complete; answering it with ``answer``
-        re-runs the checks and may queue new screens (a re-asked promise, a confirm)."""
-        if item_id is None:
-            if self._reopened:
-                self._reopened, self._current = False, None
-            return self.next_item()
-        if not self._reopened and not self.complete:
-            raise RuntimeError("finish the open screens before reopening an earlier one")
-        it = self.asked.get(item_id)
-        if it is None or it.kind not in EDITABLE:
-            raise KeyError(f"{item_id!r} is not an earlier editable item")
-        if it.kind == "flex" and not (self.flex_relevant(TOPIC_INDEX[it.topic]) and it.topic in self.flex):
-            raise KeyError(f"{item_id!r} no longer applies")
-        if it.kind == "tolerance" and not INTENSITY[TOPIC_INDEX[it.topic]] and self.beh.get(it.topic) == UNKNOWN:
-            raise KeyError(f"{item_id!r} no longer applies")
-        self._current, self._reopened = it, True
-        return it
-
-    def undo(self) -> Item | None:
-        """Take back the last answer (a "back" button): replay the log without it."""
-        if not self.log:
-            raise IndexError("nothing to undo")
-        fresh = Session(**self._init)
-        for iid, v in self.log[:-1]:
-            fresh.next_item()
-            fresh.answer(iid, v)
-        self.__dict__.update(fresh.__dict__)
-        return self.next_item()
-
-    def topic_finished(self, key: str) -> bool:
-        t = TOPIC_INDEX[key]
-        if key not in self.beh:
-            return False
-        if key not in self.tol and not (not INTENSITY[t] and self.beh[key] == UNKNOWN):
-            return False
-        return not (self.flex_relevant(t) and key not in self.flex)
-
-    def chapter(self) -> tuple[int, float]:
-        """(chapter index into ``items.CHAPTERS``, share of it done). Progress only: which
-        topic the student is on, never what they answered. Index len(STORY) is bedtime,
-        len(STORY) + 1 means complete."""
-        for i, (_, ks) in enumerate(STORY):
-            if not all(self.topic_finished(k) for k in ks):
-                done = 0.0
-                for k in ks:
-                    if self.topic_finished(k):
-                        done += 1
-                    else:
-                        exp = 2 + (EXPECTED_FLEX_RATE if INTENSITY[TOPIC_INDEX[k]] else 0)
-                        done += min(0.9, ((k in self.beh) + (k in self.tol) + (k in self.flex)) / exp)
-                return i, round(done / len(ks), 3)
-        if len(self.firm_topics()) > self.firm_budget:
-            return len(STORY) - 1, 0.95
-        if self.complete and not self._reopened:
-            return len(STORY) + 1, 1.0
-        done = sum(c is not None for c in self.bws_core) + len(self.bws_extra) \
-            + (self.sociability is not None) + self.conflict_answered + (self.interests is not None)
-        total = len(self.bws_core) + EXPECTED_TIEBREAK + 3
-        return len(STORY), round(min(done / total, 0.95), 3)
-
-    def remaining_seconds(self, review: bool = True) -> float:
-        """Honest estimate of the time left, from the per-screen estimates in ``items.SECONDS``
-        (plus the summary review). A topic is charged its expected screens until it is
-        finished, so a quieter answer is never rewarded with a shorter estimate on the spot."""
-        S = SECONDS
-        rem = REVIEW_SECONDS if review else 0.0
-        for k in STORY_ORDER:
-            if self.topic_finished(k):
-                continue
-            t = TOPIC_INDEX[k]
-            rem += 0 if k in self.beh else S["behaviour"]
-            if k not in self.tol:
-                rem += S["tolerance"] if INTENSITY[t] else S["tolerance_shared"]
-            if INTENSITY[t] and k not in self.flex:
-                rem += EXPECTED_FLEX_RATE * S["flex"]
-        if len(self.firm_topics()) > self.firm_budget:
-            rem += S["firm_resolve"]
-        rem += sum(c is None for c in self.bws_core) * S["bws"]
-        if not self.bws_done:
-            rem += min(EXPECTED_TIEBREAK, self.max_tiebreak - len(self.bws_extra)) * S["bws"]
-        rem += (self.sociability is None) * S["sociability"]
-        rem += (not self.conflict_answered) * S["conflict_style"]
-        rem += (self.interests is None) * S["interests"]
-        cur = self.next_item()
-        rem += sum(p.kind == "confirm" for p in self.pending) * S["confirm"]
-        if cur is not None and cur.kind == "confirm":
-            rem += S["confirm"]
-        return float(rem)
 
     @property
     def complete(self) -> bool:
@@ -340,17 +220,12 @@ class Session:
             it = self.pending.pop(0)
             if it.kind != "confirm" or self._check_open(it.meta["check"]):
                 return it
-        for k in STORY_ORDER:                     # the day, one topic at a time
-            t = TOPIC_INDEX[k]
+        for k in KEYS:
             if k not in self.beh:
                 return behaviour_item(k)
+        for t, k in enumerate(KEYS):
             if k not in self.tol and not (not INTENSITY[t] and self.beh[k] == UNKNOWN):
                 return tolerance_item(k)
-            if self.flex_relevant(t) and k not in self.flex:
-                # Propose the nearest stricter rule (one step below their own level), not the
-                # strictest one: "no food in the room" reads as loaded and doesn't match the
-                # in-between answers on offer.
-                return flex_item(k, self.beh[k], max(int(self.priors.tau[t]), self.beh[k] - 1))
         firm = self.firm_topics()
         if len(firm) > self.firm_budget:
             return firm_resolve_item(firm, self.firm_budget)
@@ -363,6 +238,12 @@ class Session:
                 if block is not None:
                     return bws_item(f"bws_tb:{len(self.bws_extra)}", tuple(KEYS[i] for i in block), True)
             self.bws_done = True
+        for t, k in enumerate(KEYS):
+            if self.flex_relevant(t) and k not in self.flex:
+                # Propose the nearest stricter rule (one step below their own level), not the
+                # strictest one: "no food in the room" reads as loaded and doesn't match the
+                # in-between answers on offer.
+                return flex_item(k, self.beh[k], max(int(self.priors.tau[t]), self.beh[k] - 1))
         if self.sociability is None:
             return sociability_item()
         if not self.conflict_answered:
@@ -381,7 +262,7 @@ class Session:
             v = self.tol.get(k)
             if v is None:
                 continue
-            if is_firm(t, self.beh.get(k, UNKNOWN), v[1]):
+            if _is_firm(t, self.beh.get(k, UNKNOWN), v[1]):
                 out.append(k)
         return tuple(out)
 
@@ -418,7 +299,6 @@ class Session:
         self.seconds += item.seconds
         self.taps += _taps(item, value)
         self._current = None          # recompute: an edit may change what comes next
-        self._reopened = False
 
     def _on_behaviour(self, item: Item, value) -> None:
         t = TOPIC_INDEX[item.topic]
@@ -616,15 +496,11 @@ def _taps(item: Item, value) -> int:
     return 1
 
 
-def is_firm(t: int, b, acc: int) -> bool:
-    """Scalar form of ``trach.model.firm_mask`` for one topic (topic index, own behaviour,
-    acceptable cap): does this answer spend one of the firm limits?"""
+def _is_firm(t: int, b, acc: int) -> bool:
+    """Scalar form of ``trach.model.firm_mask`` for one topic."""
     if INTENSITY[t]:
         return acc < N_LEVELS[t] - 1
     if b is None or b == UNKNOWN:
         return False
     top = N_LEVELS[t] - 1
     return acc < max(b, top - b)
-
-
-_is_firm = is_firm      # old private name, kept for callers

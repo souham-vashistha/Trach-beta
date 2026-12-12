@@ -316,7 +316,7 @@ Triples carry a social risk that pairs don't: two similar people bond and the th
   - commitments that aren't kept.
 
   The room's cost blends in the expected cost over those versions, and a version that crosses a firm limit is charged heavily. Rooms that only work if everyone answered exactly right become expensive, so the optimiser stops packing students against their reported limits. Measured (§12.6, §12.9): fewer students end up past a true firm limit, at very little friction cost. It is recommended for production; in the reference engine it is opt-in (`ScoringConfig.robust_samples = 8`) because it makes placement about 4× slower.
-- **The prior is learnable.** Week-2 roommate reports (§11) measure, per topic, how far students' self-reports sit from what their roommates observe. That updates the reporting-error prior for the next intake. Learning severities, by contrast, needs trial data (§9).
+- **The prior is learnable, but matching barely needs it.** Week-2 roommate reports (§11) measure, per topic, how far students' self-reports sit from what their roommates observe (`trach/learn/reporting.py`). In simulation the per-topic rates were recovered to within 0.03 on average (`bench/reporting_prior_bench.py`). Robust scoring with the *learned* per-topic prior did no better than with a generic 0.2 prior, or even with the *true* rates: students past a true firm limit were 8.3% vs 7.7% vs 7.9%, against 11.8% without robust scoring. So the learned rates matter for **fixing the survey**, by showing which items people flatter themselves on most (clutter and noise in simulation), not for the matching itself. Learning severities, by contrast, needs trial data (§9).
 - **Fragile rooms are flagged for wardens:** rooms that cross a firm limit in many sampled versions.
 
 ### 5.7 What the score is not
@@ -777,23 +777,24 @@ Matching on measured answers, rooms scored with the true answers:
 | placed on bws_noise_only answers | 500 | 0 / 229 | 2.11 | 4.00 |
 | placed on flex_always answers | 500 | 0 / 229 | 2.05 | 4.00 |
 
-### 12.11 Segregation audit (2 seeds × 600 students)
+### 12.11 Segregation audit (3 seeds × 600 students)
 
 Fictional opt-in group label correlated with diet (binary label, P(group 1 | vegetarian) = 0.7, overall share ~35%). Isolation index: 0 = as mixed as random placement, 1 = fully separated. Friction and firm-limit crossings are judged on everyone's full original answers, so switching a topic off shows its true cost.
 
 | Placement | Isolation index | Homogeneous rooms | Mean burden | Rooms crossing a firm limit |
 |---|---|---|---|---|
-| random placement | 0.031 | 49.6% | 6.38 | 51.1% |
-| Trach (all topics) | 0.203 | 58.5% | 1.59 | 0.0% |
-| Trach, 'Lights and activity late at night' switched off | 0.217 | 59.3% | 1.98 | 8.0% |
-| Trach, 'Early alarms and getting ready' switched off | 0.255 | 61.3% | 1.82 | 7.8% |
-| Trach, 'Calls, music or videos out loud in the room' switched off | 0.165 | 56.5% | 2.00 | 10.9% |
-| Trach, 'Friends dropping by the room' switched off | 0.227 | 59.8% | 1.93 | 11.1% |
-| Trach, 'Clutter in shared space' switched off | 0.259 | 61.5% | 1.97 | 10.2% |
-| Trach, 'Food kept or eaten in the room' switched off | 0.067 | 51.5% | 1.93 | 10.2% |
-| Trach, 'Using each other's things' switched off | 0.252 | 61.1% | 1.83 | 5.8% |
-| Trach, 'Fan / AC setting' switched off | 0.234 | 60.2% | 1.67 | 0.0% |
-| Trach, food kept as preference but no firm-limit option | 0.203 | 58.5% | 1.59 | 0.0% |
+| random placement (mean of 20 shuffles) | 0.007 | 48.5% | 6.36 | 50.6% |
+| Trach (all topics) | 0.177 | 57.3% | 1.58 | 0.0% |
+| Trach, 'Lights and activity late at night' switched off | 0.219 | 59.5% | 1.92 | 8.6% |
+| Trach, 'Early alarms and getting ready' switched off | 0.237 | 60.5% | 1.85 | 6.7% |
+| Trach, 'Calls, music or videos out loud in the room' switched off | 0.163 | 56.6% | 1.98 | 10.5% |
+| Trach, 'Friends dropping by the room' switched off | 0.219 | 59.5% | 1.93 | 11.1% |
+| Trach, 'Clutter in shared space' switched off | 0.209 | 59.0% | 1.95 | 9.4% |
+| Trach, 'Food kept or eaten in the room' switched off | 0.025 | 49.5% | 1.94 | 10.8% |
+| Trach, 'Using each other's things' switched off | 0.256 | 61.5% | 1.82 | 5.6% |
+| Trach, 'Fan / AC setting' switched off | 0.231 | 60.1% | 1.66 | 0.0% |
+| Trach, food kept as preference but no firm-limit option | 0.177 | 57.3% | 1.58 | 0.0% |
+| Trach, food firm limits kept but no preference pull | 0.081 | 52.4% | 2.00 | 0.0% |
 
 ### 12.12 Off-policy evaluation against known truth (400 students, K = 5 drafts)
 
@@ -856,6 +857,13 @@ Plugging even the *true* outcome severities into the scoring weights makes tight
   - **Isolation index:** the average share of same-group roommates, rescaled so random placement = 0 and full separation = 1.
   - **Homogeneous-room share.**
   - **Attribution:** re-run placement with each topic switched off, one at a time. The drop in the index is the segregation that topic carries.
+
+  **Measured (§12.11, 3 seeds):**
+  - Trach's placements had an isolation index of 0.18; random placement had 0.01. Food carries nearly all of it: switching food off brings the index to 0.03, but 11% of rooms then cross a real food dealbreaker.
+  - Removing only the food firm-limit option changes nothing, because the pull comes from the food *preference*.
+  - **Keeping food dealbreakers as hard rules but dropping the food preference cost more than halves the index (0.18 → 0.08) with no dealbreaker crossings.** The price is 27% more everyday friction (mean burden 1.58 → 2.00).
+
+  That trade-off is a college policy decision. Show it to them with these numbers; don't make it silently.
 
   **Policy:** if the index exceeds a pre-declared threshold, change the *proxy topic*, never add identity to matching. For example, split "food kept in the room" into storage and eating rules, or offer it only as a preference without a firm-limit option. Then re-measure both the index and the friction cost (§12.11 measures exactly that trade-off). Random assignment has documented benefits for cross-group contact (Albuja et al., 2024), and we must not destroy them by accident.
 - **Who carries the burden**: report burden distributions and placement coverage by subgroup and for students with few eligible matches. "Hard-to-match" students must not systematically land in the worst rooms.
