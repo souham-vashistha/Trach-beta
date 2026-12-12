@@ -63,63 +63,60 @@ const shot = (name) => path.join(__dirname, name);
   await settle();
   await page.screenshot({ path: shot("2-consent.png"), fullPage: true });
   await page.getByRole("button", { name: "Agree and start" }).click();
-  let s = await waitFor((x) => x.item && x.item.id === "beh:late_activity");
+  let s = await waitFor((x) => x.item && x.item.id === "beh:early_alarm");
 
-  // 2. behaviour questions (late lights, then an early alarm: the sleep check fires)
-  s = await clickOpt("Between 00:30 and 01:30");
-  await page.screenshot({ path: shot("3-behaviour.png") });
-  s = await clickOpt("Before 05:00");
-  if (s.item.kind !== "confirm") throw new Error("expected the sleep confirm screen, got " + s.item.id);
-  await page.screenshot({ path: shot("4-confirm.png") });
-  s = await clickOpt("Yes, that's right");
-  const plan = { "beh:in_room_audio": "Rarely", "beh:guests": "About once a week", "beh:clutter": "By the next day",
+  // 2. the day, topic by topic (behaviour -> ruler -> promise), then bedtime. One generic
+  // walk: each kind of screen is photographed the first time it appears.
+  const plan = { "beh:early_alarm": "Before 05:00", "beh:late_activity": "Between 00:30 and 01:30",
+    "beh:in_room_audio": "Rarely", "beh:guests": "About once a week", "beh:clutter": "By the next day",
     "beh:food": "Packaged snacks only", "beh:borrowing": "Always ask first", "beh:fan_ac": "Medium" };
-  while (s.item.kind === "behaviour") s = await clickOpt(plan[s.item.id] || "Not sure");
-
-  // 3. tolerance ruler: the first one after the "morning" chapter (unlock banner visible)
-  if (s.item.id !== "tol:late_activity") throw new Error("expected the first ruler, got " + s.item.id);
-  await page.screenshot({ path: shot("5-unlock-ruler.png") });
-  await page.locator(".lvl").nth(2).click();              // fine up to 00:30
-  await page.locator(".handle").nth(1).click();           // move "OK up to"
-  await page.locator(".lvl").nth(3).click();              // OK up to 01:30, after 01:30 not OK
-  await settle();
-  await page.screenshot({ path: shot("6-ruler.png") });
-  s = await next();
-  while (s.item.kind === "tolerance") {
-    if (s.item.input === "ruler") {
-      await page.locator(".lvl").nth(Math.min(2, s.item.no_limit)).click();
-      s = await next();
-    } else {
-      await page.screenshot({ path: shot("7-fan-tolerance.png") });
-      s = await clickOpt("Up to two steps away");
-    }
-  }
-
-  // 4. best-worst screens
-  let first = true;
-  while (s.item.kind === "bws") {
-    await page.locator(".card-row").nth(0).locator(".pick").nth(0).click();
-    await page.locator(".card-row").last().locator(".pick").nth(1).click();   // tie-breaks can have 2-4 cards
-    if (first) { await settle(); await page.screenshot({ path: shot("8-bws.png") }); first = false; }
-    s = await next();
-  }
-
-  // 5. promises, then the profile items
-  let flexShot = false;
+  const taken = new Set();
+  const once = async (name, opts) => { if (!taken.has(name)) { taken.add(name); await page.screenshot({ path: shot(name), ...(opts || {}) }); } };
+  let lastChapter = s.chapter;
   while (!s.done) {
     const it = s.item;
-    if (it.kind === "flex") {
-      if (!flexShot) { await page.screenshot({ path: shot("9-promise.png") }); flexShot = true; }
+    if (s.chapter !== lastChapter) { await once("5-unlock.png"); lastChapter = s.chapter; }
+    if (it.kind === "behaviour") {
+      await once("3-behaviour.png");
+      s = await clickOpt(plan[it.id] || "Not sure");
+    } else if (it.kind === "confirm") {
+      await once("4-confirm.png");
+      s = await clickOpt(it.options[0].label);
+    } else if (it.kind === "tolerance" && it.input === "ruler") {
+      if (it.id === "tol:late_activity") {
+        await page.locator(".lvl").nth(2).click();              // fine up to 00:30
+        await page.locator(".handle").nth(1).click();           // move "OK up to"
+        await page.locator(".lvl").nth(3).click();              // OK up to 01:30, after 01:30 not OK
+        await settle();
+        await once("6-ruler.png");
+      } else {
+        await page.locator(".lvl").nth(Math.min(2, it.no_limit)).click();
+      }
+      s = await next();
+    } else if (it.kind === "tolerance") {
+      await once("7-fan-tolerance.png");
+      s = await clickOpt("Up to two steps away");
+    } else if (it.kind === "flex") {
+      await once("9-promise.png");
       await page.locator("#main .opt").nth(1).click();
       s = await waitFor((x) => x.done || x.item.id !== it.id);
+    } else if (it.kind === "bws") {
+      await page.locator(".card-row").nth(0).locator(".pick").nth(0).click();
+      await page.locator(".card-row").last().locator(".pick").nth(1).click();   // tie-breaks can have 2-4 cards
+      await settle();
+      await once("8-bws.png");
+      s = await next();
     } else if (it.kind === "interests") {
       await page.locator(".chip", { hasText: "cricket" }).click();
       await page.locator(".chip", { hasText: "music" }).click();
       await settle();
-      await page.screenshot({ path: shot("10-interests.png") });
+      await once("10-interests.png");
       s = await next();
     } else if (it.input === "single") {
-      s = await clickOpt(it.kind === "confirm" ? it.options[0].label : it.options[Math.min(1, it.options.length - 1)].label);
+      s = await clickOpt(it.options[Math.min(1, it.options.length - 1)].label);
+    } else if (it.kind === "firm_resolve") {
+      await page.locator("#main input[type=checkbox]").first().check();
+      s = await next();
     } else {
       throw new Error("unexpected screen " + it.id);
     }
@@ -129,6 +126,8 @@ const shot = (name) => path.join(__dirname, name);
   await page.waitForSelector(".rules-card");
   await settle();
   await page.screenshot({ path: shot("11-house-rules.png") });
+  await page.locator(".rule-more summary").first().click();     // open one topic's details
+  await settle();
   await page.screenshot({ path: shot("12-house-rules-full.png"), fullPage: true });
 
   // edit one line from the card, then come back

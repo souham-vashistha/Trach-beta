@@ -57,33 +57,22 @@ from urllib.parse import unquote, urlparse
 
 import numpy as np
 
-from .instrument.adaptive import (KEYS, CohortPriors, Responses, RunningPriors, Session,
-                                  _is_firm)
-from .instrument.items import (CONTENT, INSTRUMENT_VERSION, INTERESTS, INTRO, NOT_SURE, SECONDS, Item,
-                               flex_item)
-from .instrument.profile import summary_fields
-from .model import INTENSITY, N_LEVELS, TOPIC_INDEX, TOPICS, UNKNOWN
+from .instrument.adaptive import KEYS, CohortPriors, Responses, RunningPriors, Session, is_firm
+from .instrument.items import CHAPTERS as STORY_CHAPTERS
+from .instrument.items import INSTRUMENT_VERSION, INTERESTS, INTRO, INTRO_SECONDS, NOT_SURE, Item
+from .instrument.profile import SUB_ROLES, summary_fields
+from .model import N_LEVELS, TOPIC_INDEX, TOPICS, UNKNOWN
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "web" / "student"
 COLLEGE_NAME = "Godavari Hostel, Block B"     # fictional, same hostel as the warden console
 ROLL_RE = re.compile(r"^[A-Za-z0-9-]{3,20}$")
 TOKEN_RE = r"[A-Za-z0-9_-]{16,64}"
 
-# Flexibility screens per student before behaviour is known: the measured mean on
-# simulated respondents (~4.9 with TAU_QUANTILE = 0). Used as a fixed expectation while
-# the student is still answering behaviour items, so the time estimate does not drop
-# the moment someone reports a quieter habit (that would reward under-reporting).
-EXPECTED_FLEX = 5
-EXPECTED_TIEBREAK = 1
-SUMMARY_SECONDS = 30.0
-
-# Progress-only chapters (the "day in the hostel"). Index = engine phase.
-CHAPTERS = (
-    {"id": "morning", "title": "Your usual week", "unlock": "bed"},
-    {"id": "afternoon", "title": "What you can live with", "unlock": "desk"},
-    {"id": "evening", "title": "What bothers you most", "unlock": "shelf"},
-    {"id": "night", "title": "Promises, and a bit about you", "unlock": "key"},
-)
+# Progress-only chapters: the day in the hostel (items.STORY), then bedtime. Each finished
+# chapter adds one thing to the student's room. Index = Session.chapter()[0].
+UNLOCKS = {"morning": "bed", "afternoon": "desk", "evening": "shelf", "night": "fan", "bedtime": "key"}
+CHAPTERS = tuple({"id": c, "unlock": UNLOCKS[c]} for c in STORY_CHAPTERS)
+DONE = len(CHAPTERS)
 
 CONSENT = {
     "how_used": [
@@ -159,8 +148,6 @@ class StudentSession:
     session: Session
     consent: dict | None = None
     opted_out: bool = False
-    reopened: str | None = None                 # item id re-opened from the summary
-    followup: str | None = None                 # flex item to re-ask after a behaviour change
     last_values: dict = field(default_factory=dict)   # item id -> last JSON value given
     submitted: dict | None = None
 
@@ -169,79 +156,8 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _tidy(text: str) -> str:
-    """Display typography only: the engine writes ' - ' where print would use a dash."""
-    return text.replace(" - ", " – ")
-
-
-# ---------------------------------------------------------------- engine <-> JSON
-
-def phase(s: Session) -> int:
-    """0..3 = chapter in progress, 4 = done. Depends on progress only, never on answer values."""
-    if any(k not in s.beh for k in KEYS):
-        return 0
-    if any(k not in s.tol and not (not INTENSITY[t] and s.beh[k] == UNKNOWN) for t, k in enumerate(KEYS)):
-        return 1
-    if len(s.firm_topics()) > s.firm_budget:
-        return 1
-    if not s.bws_done:
-        return 2
-    return 3 if not s.complete else 4
-
-
-def chapter_fraction(s: Session, ph: int) -> float:
-    """How far through the current chapter (for the day track). Progress only."""
-    if ph == 0:
-        done, total = len(s.beh), len(KEYS)
-    elif ph == 1:
-        need = [k for t, k in enumerate(KEYS) if INTENSITY[t] or s.beh[k] != UNKNOWN]
-        done, total = sum(k in s.tol for k in need), len(need) + 1
-    elif ph == 2:
-        done = sum(c is not None for c in s.bws_core) + len(s.bws_extra)
-        total = len(s.bws_core) + EXPECTED_TIEBREAK
-    elif ph == 3:
-        rel = [k for t, k in enumerate(KEYS) if s.flex_relevant(t)]
-        done = sum(k in s.flex for k in rel) + (s.sociability is not None) + s.conflict_answered \
-            + (s.interests is not None)
-        total = len(rel) + 3
-    else:
-        return 1.0
-    return round(min(done / total, 0.95), 3) if total else 0.0
-
-
-def remaining_seconds(s: Session) -> float:
-    """Estimated seconds left, from the engine's own per-screen estimates (items.SECONDS)."""
-    rem = SUMMARY_SECONDS
-    beh_missing = [k for k in KEYS if k not in s.beh]
-    rem += len(beh_missing) * SECONDS["behaviour"]
-    for t, k in enumerate(KEYS):
-        if k in s.tol:
-            continue
-        if INTENSITY[t]:
-            rem += SECONDS["tolerance"]
-        elif s.beh.get(k, 0) != UNKNOWN:
-            rem += SECONDS["tolerance_shared"]
-    if len(s.firm_topics()) > s.firm_budget:
-        rem += SECONDS["firm_resolve"]
-    rem += sum(c is None for c in s.bws_core) * SECONDS["bws"]
-    if not s.bws_done:
-        rem += min(EXPECTED_TIEBREAK, s.max_tiebreak - len(s.bws_extra)) * SECONDS["bws"]
-    if beh_missing:
-        rem += EXPECTED_FLEX * SECONDS["flex"]
-    else:
-        rem += sum(s.flex_relevant(t) and k not in s.flex for t, k in enumerate(KEYS)) * SECONDS["flex"]
-    rem += (s.sociability is None) * SECONDS["sociability"]
-    rem += (not s.conflict_answered) * SECONDS["conflict_style"]
-    rem += (s.interests is None) * SECONDS["interests"]
-    cur = s.next_item()
-    rem += sum(p.kind == "confirm" for p in s.pending) * SECONDS["confirm"]
-    if cur is not None and cur.kind == "confirm":
-        rem += SECONDS["confirm"]
-    return rem
-
-
 def progress(s: Session) -> dict:
-    left = remaining_seconds(s)
+    left = s.remaining_seconds()
     done = s.seconds
     frac = done / (done + left) if done + left else 1.0
     return {"fraction": round(frac, 3), "seconds_left": round(left),
@@ -254,9 +170,9 @@ def _topic_label(key: str) -> str:
 
 def render_item(item: Item, s: Session, prev=None, has_prev: bool = False, editing: bool = False) -> dict:
     """JSON for one screen. Every value a client needs to answer is in here."""
-    out = {"id": item.id, "kind": item.kind, "prompt": _tidy(item.prompt), "topic": item.topic,
+    out = {"id": item.id, "kind": item.kind, "prompt": item.prompt, "topic": item.topic,
            "topic_label": _topic_label(item.topic) if item.topic else None,
-           "scene": _tidy(CONTENT[item.topic].scene) if item.topic else "",
+           "scene": item.scene,                   # only on a topic's first screen (behaviour)
            "not_sure": None, "options": [], "editing": editing,
            "previous": prev if has_prev else None, "has_previous": has_prev}
     opts = [o for o in item.options if o.value is not NOT_SURE]
@@ -280,12 +196,12 @@ def render_item(item: Item, s: Session, prev=None, has_prev: bool = False, editi
         out["input"] = "single"
         rendered = []
         for o in opts:
-            r = {"value": o.value, "label": _tidy(o.label)}
+            r = {"value": o.value, "label": o.label}
             if k == "tolerance":   # fan / AC: say which choices spend a firm limit
                 t = TOPIC_INDEX[item.topic]
                 L = int(N_LEVELS[t] - 1)
                 acc = L if o.value >= 3 else int(o.value)
-                r["firm"] = bool(_is_firm(t, s.beh.get(item.topic, UNKNOWN), acc))
+                r["firm"] = bool(is_firm(t, s.beh.get(item.topic, UNKNOWN), acc))
             rendered.append(r)
         out["options"] = rendered
         if k == "flex":
@@ -413,34 +329,14 @@ class SurveyService:
             raise ApiError(409, "Your answers are already sent. To change something, ask the "
                                 "hostel office to reopen your survey.")
 
-    def _item(self, st: StudentSession, item_id: str) -> Item:
-        """An earlier item to show again. Flexibility options depend on the behaviour level, so
-        that item is rebuilt from the current answers (the engine keeps the one first shown)."""
-        s = st.session
-        if item_id.startswith("flex:"):
-            k = item_id[5:]
-            return flex_item(k, s.beh[k], int(s.priors.tau[TOPIC_INDEX[k]]))
-        return s.asked[item_id]
-
-    def _current(self, st: StudentSession) -> Item | None:
-        if st.reopened:
-            return self._item(st, st.reopened)
-        nxt = st.session.next_item()
-        if st.followup and (nxt is None or nxt.kind != "confirm"):
-            return self._item(st, st.followup)
-        return nxt
-
-    def _editing(self, st: StudentSession, item: Item | None) -> bool:
-        return item is not None and item.id in (st.reopened, st.followup)
-
     def _screen(self, st: StudentSession) -> dict:
         s = st.session
-        item = self._current(st)
-        editing = self._editing(st, item)
-        ph = 4 if editing else phase(s)
-        out = {"token": st.token, "chapter": ph, "chapters": CHAPTERS, "progress": progress(s),
-               "submitted": bool(st.submitted)}
-        out["progress"]["chapter_fraction"] = chapter_fraction(s, ph)
+        item = s.next_item()
+        editing = item is not None and (s.reopened or s.in_review)
+        ch, frac = s.chapter()
+        out = {"token": st.token, "chapter": DONE if editing else ch, "chapters": CHAPTERS,
+               "progress": progress(s), "submitted": bool(st.submitted)}
+        out["progress"]["chapter_fraction"] = 1.0 if editing else frac
         if editing:
             out["progress"]["fraction"] = 1.0
         if item is None:
@@ -448,10 +344,8 @@ class SurveyService:
             return out
         prev = st.last_values.get(item.id)
         has = item.id in st.last_values
-        if item.kind == "flex" and has and prev is not None and prev > item.meta["behaviour"]:
-            prev, has = None, False          # an old promise above the new level: ask afresh
         out.update(done=False, item=render_item(item, s, prev, has, editing=editing))
-        out["can_go_back"] = bool(s.log) and not st.reopened
+        out["can_go_back"] = bool(s.log) and not s.reopened
         return out
 
     # ------------------------------------------------------------ endpoints
@@ -468,7 +362,7 @@ class SurveyService:
             priors = self.priors.current()
             st = StudentSession(token, seed, priors, roll_number, _now(), Session(priors, seed=seed))
             self.sessions[token] = st
-            minutes = math.ceil((remaining_seconds(st.session) + 20) / 60)
+            minutes = math.ceil((st.session.remaining_seconds() + INTRO_SECONDS) / 60)
             return {"token": token, "college": self.college, "minutes": minutes,
                     "consent": CONSENT, "roll_number": roll_number,
                     "instrument_version": INSTRUMENT_VERSION, "chapters": CHAPTERS}
@@ -504,29 +398,24 @@ class SurveyService:
         with self.lock:
             st = self._get(token)
             self._require_open(st)
-            item = self._current(st)
+            s = st.session
+            item = s.next_item()
             if item is None:
                 raise ApiError(409, "You've answered everything. Check your summary and send it.")
             if item_id != item.id:
                 raise ApiError(409, "That question isn't open any more. Here's where you are now.",
                                screen=self._screen(st))
             v = parse_value(item, value)
-            s = st.session
-            old, had_flex = s.beh.get(item.topic), item.topic in s.flex
+            old = s.beh.get(item.topic)
             try:
                 s.answer(item.id, v)
             except (ValueError, KeyError, TypeError) as e:     # engine guard; parse_value should catch first
                 raise ApiError(400, "That answer didn't work. Please choose again.", detail=str(e)) from None
             st.last_values[item.id] = _jsonable(v) if v is not NOT_SURE else None
-            if item.id == st.followup:
-                st.followup = None
-            st.reopened = None
-            # The engine keeps an earlier promise when behaviour is changed upwards, so "I can't
-            # change (23:30)" would silently become "I can move from 01:30 to 23:30". Ask again.
-            if (item.kind == "behaviour" and had_flex and s.beh[item.topic] != old
-                    and s.flex_relevant(TOPIC_INDEX[item.topic])):
-                st.followup = f"flex:{item.topic}"
-                st.last_values.pop(st.followup, None)     # its meaning changed with the level
+            if item.kind == "behaviour" and s.beh[item.topic] != old:
+                # the engine re-asks the promise for a changed habit; its old answer meant
+                # something else, so don't pre-select it
+                st.last_values.pop(f"flex:{item.topic}", None)
             return self._screen(st)
 
     def back(self, token: str) -> dict:
@@ -534,18 +423,13 @@ class SurveyService:
         with self.lock:
             st = self._get(token)
             self._require_open(st)
-            if st.reopened:
-                st.reopened = None
+            s = st.session
+            if s.reopened:
+                s.reopen(None)
                 return self._screen(st)
-            st.followup = None
-            log = st.session.log
-            if not log:
+            if not s.log:
                 raise ApiError(400, "This is the first question, so there's nothing to go back to.")
-            s = Session(st.priors, seed=st.seed)
-            for iid, v in log[:-1]:
-                s.next_item()
-                s.answer(iid, v)
-            st.session = s
+            s.undo()
             return self._screen(st)
 
     def summary(self, token: str) -> dict:
@@ -553,37 +437,43 @@ class SurveyService:
             st = self._get(token)
             self._require_consent(st)
             s = st.session
-            if not s.complete or st.followup:
+            if not s.complete:
                 raise ApiError(409, "There are a few questions left before your summary.")
             seen: dict[str, int] = {}
             fields = []
             for f in summary_fields(s):
                 key = f.item_id or "none"
                 n = seen[key] = seen.get(key, -1) + 1
-                topic = f.item_id.split(":")[1] if f.item_id and ":" in f.item_id else None
                 fields.append({"field_id": f"{key}#{n}", "item_id": f.item_id, "editable": f.item_id is not None,
-                               "text": _tidy(f.text.strip()), "sub": f.text.startswith("  "),
-                               "topic": topic, "topic_label": _topic_label(topic) if topic else None})
+                               "text": f.text, "role": f.role, "sub": f.role in SUB_ROLES,
+                               "topic": f.topic, "label": f.label})
             return {"fields": fields, "submitted": bool(st.submitted), "roll_number": st.roll_number,
-                    "consent": st.consent, "chapters": CHAPTERS, "chapter": 4}
+                    "consent": st.consent, "chapters": CHAPTERS, "chapter": DONE}
 
     def edit(self, token: str, field_id=None, cancel: bool = False) -> dict:
         with self.lock:
             st = self._get(token)
             self._require_open(st)
+            s = st.session
             if cancel:
-                st.reopened = None
+                s.reopen(None)
                 return self._screen(st)
-            if not st.session.complete or st.followup:
+            if not s.complete and not s.reopened:
                 raise ApiError(409, "Finish the remaining questions first; then you can change any answer.")
-            fields = {f["field_id"]: f for f in self.summary(token)["fields"]}
+            fields = {f["field_id"]: f for f in self.summary(token)["fields"]} if s.complete else {}
+            if s.reopened:          # switching from one reopened line to another
+                s.reopen(None)
+                fields = {f["field_id"]: f for f in self.summary(token)["fields"]}
             f = fields.get(field_id)
             if f is None:
                 raise ApiError(400, "That line isn't in your summary any more. Here's the latest version.")
             if not f["editable"]:
                 raise ApiError(400, "This line comes from your 'bothers me most' choices, so it can't be "
                                     "changed on its own.")
-            st.reopened = f["item_id"]
+            try:
+                s.reopen(f["item_id"])
+            except KeyError:
+                raise ApiError(400, "That line can't be changed right now. Here's the latest version.") from None
             return self._screen(st)
 
     def submit(self, token: str) -> dict:
@@ -592,7 +482,7 @@ class SurveyService:
             self._require_consent(st)
             if st.submitted:
                 return self._confirmation(st)
-            if st.reopened or st.followup:
+            if st.session.reopened:
                 raise ApiError(409, "Finish changing that answer (or go back) before sending.")
             if not st.session.complete:
                 raise ApiError(409, "There are a few questions left before you can send your answers.")

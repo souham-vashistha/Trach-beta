@@ -275,3 +275,13 @@ body.busy { cursor: progress; }
   .lvl::before, .fill { background: Highlight; }
   .opt.chosen, .pick.on .pick-face { outline: 2px solid Highlight; }
 }
+
+/* compact house-rules card: one line per topic, details behind a tap */
+.firm-tag { margin-left: auto; white-space: nowrap; flex: none; font-size: 0.75rem; font-weight: 600; color: var(--soft);
+  border: 1px solid currentColor; border-radius: 999px; padding: 0.05rem 0.5rem; }
+.rule-more { margin: 0.1rem 0 0.25rem; }
+.rule-more > summary { cursor: pointer; color: var(--accent); font-size: 0.875rem; font-weight: 600;
+  min-height: 44px; display: flex; align-items: center; list-style: none; }
+.rule-more > summary::-webkit-details-marker { display: none; }
+.rule-more > summary::after { content: "+"; margin-left: 0.4rem; }
+.rule-more[open] > summary::after { content: "\2013"; }

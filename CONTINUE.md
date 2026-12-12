@@ -1,6 +1,6 @@
 # Continue here
 
-Checkpoint: 12 Dec 2026, 08:45 IST. `main` is a **safe checkpoint**: all 82 tests pass
+Checkpoint: 12 Dec 2026, 09:30 IST. `main` is a **safe checkpoint**: all 82 tests pass
 (`python -m pytest -q tests`, ~30 s).
 
 Read `docs/MATCHING_DESIGN.md` → "The direction on one page" first, then `CLAUDE.md`
@@ -20,35 +20,18 @@ Read `docs/MATCHING_DESIGN.md` → "The direction on one page" first, then `CLAU
 | Fairness audit | `trach/fairness.py` | Done |
 | CI | `.github/workflows/tests.yml` | Tests + quick bench on every push |
 
-## In progress (not on main)
+## Recently finished
 
-**Branch `wip/survey-day-restructure`**: the survey reordered as one coherent day
-(Morning: alarms → Afternoon: clutter, borrowing, food → Evening: guests, audio →
-Night: lights, fan/AC → "Before you sleep": best–worst + about you), so the game's
-time-of-day progress matches the story.
+**Survey as one coherent day** (merged from `wip/survey-day-restructure`):
+- **Order:** Morning: alarms → Afternoon: clutter, borrowing, food → Evening: guests,
+  audio → Night: lights, fan/AC → Bedtime: best–worst + about you.
+- **Engine:** public `Session.reopen()`, `undo()`, `remaining_seconds()` and `is_firm`;
+  structured summary roles in story order.
+- **Student app:** five chapters (the room gains bed, desk, shelf, fan, key); compact
+  House Rules card with details on tap.
+- **Checks:** tests updated; screenshots re-captured; same survey length as before.
 
-- The engine side is mostly written: `Session.reopen()`, `undo()`, `remaining_seconds()`,
-  public `is_firm`, and structured summary roles.
-- The student-app adapter rewrite was **cut off mid-way** (usage limit).
-- **10 tests fail on that branch.** It was reviewed only for suspicious code (none found),
-  not for correctness.
-
-To finish it:
-
-1. `git checkout wip/survey-day-restructure && git merge main`. `main` has newer commits;
-   resolve any conflicts in `trach/instrument/*`, keeping main's fixes: re-ask the promise
-   when behaviour changes, nearest-rule promise question, quoted promise in the summary.
-2. Finish the adapter in `trach/student_api.py` on top of the new engine API and drop its
-   replay/undo workarounds.
-3. Update `web/student/app.js` so chapters follow the new topic order. Rewards must
-   depend on progress only, never on answers (tested).
-4. Show each topic's scene line once, on its first screen only.
-5. Compact House Rules card: one line per topic, tap to expand.
-6. Run `python -m pytest -q tests` until it's green, then
-   `python -m bench.instrument_bench --match`, and compare against the previous numbers
-   (~31 screens, ~6.2 min, 43/229 rooms crossing a true firm limit with realistic noise).
-7. Re-capture screenshots: `NODE_PATH=$(npm root -g) node web/student/screenshots/capture.js http://127.0.0.1:8766`.
-8. Merge into `main`.
+The `wip/survey-day-restructure` branch on GitHub is superseded and can be deleted.
 
 ## Next priorities (from the evidence, in order)
 

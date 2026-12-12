@@ -231,6 +231,14 @@ Every student answers strategically to some extent. We design so that honest ans
 
 - **Adaptive branching, used sparingly.** The first design asked flexibility questions only when a student's behaviour exceeded a typical tolerance. Measured, that gating saved ~20 seconds and made placements ~7% worse on true burden, because 99% of students got at least one flexibility question anyway. **Ask flexibility whenever the behaviour could affect a roommate.** Measured length is **~6 minutes, ~47 taps** (§4.7). The earlier "~35 taps" target was not achievable: behaviour, tolerance and best–worst screens alone need ~28.
 - **Tolerance as a two-handle ruler.** Show the topic's levels once. One handle marks "fine up to", the other "OK up to", and everything beyond is shaded "not OK for me". The second handle starts at "no limit", so a firm limit takes a deliberate drag. It takes 2–3 taps, and contradictions like "fine at 01:30 but not OK at 00:30" are impossible to enter. A per-level three-way choice would cost 4–5 taps per topic.
+- **One coherent day.** The survey walks through a hostel day, topic by topic:
+  - Morning: alarms.
+  - Afternoon: clutter, borrowing, food.
+  - Evening: guests, audio.
+  - Night: lights, fan/AC.
+  - Bedtime: the best–worst screens and a few questions about the student.
+
+  Each topic runs behaviour → tolerance ruler → promise, with its scene line shown once. Chapters, and the room that fills in (bed, desk, shelf, fan, key), depend only on which topic the student is on, never on their answers (tested). The completion card follows the same order: one line per topic, with details on tap. Measured length is unchanged from the old grouped order (~31 screens, ~6 min).
 - **Story as wrapper, not as measurement.** The day-in-the-dorm story is the frame. Each scene ends in one **anchored behavioural item** with options of equal visual weight. Scenes never ask "what would you do" in hypotheticals where the honest answer is unknowable; they ask what you usually do, then what you'd accept.
 - **Anchoring vignettes** for the few unavoidably subjective items (e.g. "how tidy"): students rate two fixed vignettes ("Arjun leaves clothes on the chair for 2–3 days") so we can calibrate each student's personal scale (King, Murray, Salomon & Tandon, *APSR* 2004).
 - **Personality** (Big Five, BFI-2 facets) inspires scenes, especially for conflict style ("raises things directly / hints / avoids"), guest notice and borrowing. Conflict style is **not** a matching input in v1. It drives the agreement prompts and check-in priority (§11). The evidence for trait matching is mixed; we treat it as a hypothesis to test offline (§9), not as a matching input.
@@ -733,37 +741,37 @@ Students misreport (idealise 20%, slip 10%, over-claim flexibility 15%), keep 75
 
 Columns are noise scenarios: *realistic* = idealise 20%, slips 10%, not sure 3%, noisy best-worst answers; the others switch on one source at a time. *flex_always* asks flexibility whenever behaviour could affect a roommate (now the default).
 
-| Metric | no_noise | realistic | slips_only | idealise_only | bws_noise_only | flex_always |
-|---|---|---|---|---|---|---|
-| Items per student, mean / p90 | 31.5 / 33 | 31.3 / 33 | 31.5 / 33 | 31.1 / 33 | 31.9 / 34 | 31.5 / 33 |
-| Estimated minutes, mean / p90 | 6.2 / 6.4 | 6.2 / 6.5 | 6.2 / 6.4 | 6.1 / 6.4 | 6.3 / 6.6 | 6.2 / 6.4 |
-| Taps, mean / p90 | 49.2 / 52 | 49.0 / 52 | 49.1 / 52 | 48.7 / 51 | 49.9 / 53 | 49.2 / 52 |
-| Students asked any flexibility item | 100% | 100% | 100% | 100% | 100% | 100% |
-| Flexibility items per student | 5.77 | 5.11 | 5.70 | 5.34 | 5.77 | 5.77 |
-| Truly flexible topics that were asked | 100% | 87% | 98% | 92% | 100% | 100% |
-| Flex floor exact when asked | 100% | 85% | 92% | 92% | 100% | 100% |
-| BWS tie-break screens per student | 0.71 | 1.12 | 0.72 | 0.71 | 1.07 | 0.71 |
-| Sleep-check prompt shown | 0.2% | 0.2% | 0.2% | 0.2% | 0.2% | 0.2% |
-| Own-vs-tolerance prompt shown | 5.2% | 6.6% | 7.4% | 4.6% | 5.2% | 5.2% |
-| Firm-limit resolution shown | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| Firm limits per student (truth -> measured) | 1.40 -> 1.40 | 1.40 -> 1.32 | 1.40 -> 1.36 | 1.40 -> 1.40 | 1.40 -> 1.40 | 1.40 -> 1.40 |
-| Tier agreement vs synthetic truth (all / intensity) | 75% / 75% | 65% / 66% | 74% / 75% | 75% / 75% | 66% / 66% | 75% / 75% |
-| Tier agreement within one tier | 100% | 98% | 100% | 100% | 98% | 100% |
-| Tier agreement vs oracle (BWS measurement only) | 100% | 73% | 99% | 100% | 75% | 100% |
-| Top-tier recall / precision vs truth | 69% / 94% | 65% / 88% | 69% / 93% | 69% / 94% | 66% / 89% | 69% / 94% |
+| Metric | no_noise | realistic |
+|---|---|---|
+| Items per student, mean / p90 | 31.5 / 33 | 31.4 / 33 |
+| Estimated minutes, mean / p90 | 6.2 / 6.4 | 6.2 / 6.5 |
+| Taps, mean / p90 | 49.2 / 52 | 49.3 / 53 |
+| Students asked any flexibility item | 100% | 100% |
+| Flexibility items per student | 5.77 | 5.14 |
+| Truly flexible topics that were asked | 100% | 88% |
+| Flex floor exact when asked | 100% | 84% |
+| BWS tie-break screens per student | 0.71 | 1.21 |
+| Sleep-check prompt shown | 0.2% | 0.0% |
+| Own-vs-tolerance prompt shown | 5.2% | 5.2% |
+| Firm-limit resolution shown | 0.0% | 0.0% |
+| Firm limits per student (truth -> measured) | 1.40 -> 1.40 | 1.40 -> 1.33 |
+| Tier agreement vs synthetic truth (all / intensity) | 75% / 75% | 64% / 65% |
+| Tier agreement within one tier | 100% | 98% |
+| Tier agreement vs oracle (BWS measurement only) | 100% | 72% |
+| Top-tier recall / precision vs truth | 69% / 94% | 65% / 88% |
 
 Per-topic recovery, exact / within one level (no_noise vs realistic):
 
 | Topic | behaviour | pref | acc | firm limit agrees | tier exact |
 |---|---|---|---|---|---|
-| late_activity | 100%/100% vs 77%/100% | 100%/100% vs 89%/99% | 100%/100% vs 98%/100% | 100% vs 100% | 77% vs 67% |
-| early_alarm | 100%/100% vs 77%/100% | 100%/100% vs 90%/99% | 100%/100% vs 97%/99% | 100% vs 99% | 77% vs 68% |
-| in_room_audio | 100%/100% vs 78%/99% | 100%/100% vs 90%/100% | 100%/100% vs 98%/100% | 100% vs 99% | 71% vs 64% |
-| guests | 100%/100% vs 79%/100% | 100%/100% vs 89%/100% | 100%/100% vs 99%/100% | 100% vs 99% | 76% vs 64% |
-| clutter | 100%/100% vs 73%/99% | 100%/100% vs 90%/99% | 100%/100% vs 98%/99% | 100% vs 99% | 75% vs 67% |
-| food | 100%/100% vs 73%/99% | 100%/100% vs 90%/99% | 100%/100% vs 95%/100% | 100% vs 96% | 76% vs 69% |
-| borrowing | 100%/100% vs 76%/100% | 100%/100% vs 92%/100% | 100%/100% vs 99%/100% | 100% vs 100% | 71% vs 61% |
-| fan_ac | 100%/100% vs 89%/100% | 100%/100% vs 100%/100% | 99%/99% vs 98%/99% | 100% vs 100% | 75% vs 62% |
+| late_activity | 100%/100% vs 78%/100% | 100%/100% vs 88%/100% | 100%/100% vs 98%/100% | 100% vs 100% | 77% vs 64% |
+| early_alarm | 100%/100% vs 78%/100% | 100%/100% vs 89%/99% | 100%/100% vs 97%/100% | 100% vs 99% | 77% vs 70% |
+| in_room_audio | 100%/100% vs 76%/100% | 100%/100% vs 92%/100% | 100%/100% vs 97%/100% | 100% vs 99% | 71% vs 61% |
+| guests | 100%/100% vs 76%/99% | 100%/100% vs 90%/100% | 100%/100% vs 97%/100% | 100% vs 98% | 76% vs 61% |
+| clutter | 100%/100% vs 76%/99% | 100%/100% vs 89%/99% | 100%/100% vs 98%/100% | 100% vs 99% | 75% vs 65% |
+| food | 100%/100% vs 75%/100% | 100%/100% vs 91%/100% | 100%/100% vs 97%/100% | 100% vs 98% | 76% vs 72% |
+| borrowing | 100%/100% vs 77%/99% | 100%/100% vs 88%/100% | 100%/100% vs 99%/100% | 100% vs 99% | 71% vs 60% |
+| fan_ac | 100%/100% vs 91%/100% | 100%/100% vs 100%/100% | 99%/99% vs 97%/98% | 100% vs 100% | 75% vs 64% |
 
 Matching on measured answers, rooms scored with the true answers:
 
@@ -771,11 +779,7 @@ Matching on measured answers, rooms scored with the true answers:
 |---|---|---|---|---|
 | placed on true answers | 500 | 0 / 229 | 1.85 | 4.00 |
 | placed on no_noise answers | 500 | 0 / 229 | 2.05 | 4.00 |
-| placed on realistic answers | 500 | 43 / 229 | 3.05 | 7.00 |
-| placed on slips_only answers | 500 | 15 / 229 | 2.49 | 5.00 |
-| placed on idealise_only answers | 500 | 32 / 229 | 2.40 | 5.00 |
-| placed on bws_noise_only answers | 500 | 0 / 229 | 2.11 | 4.00 |
-| placed on flex_always answers | 500 | 0 / 229 | 2.05 | 4.00 |
+| placed on realistic answers | 500 | 36 / 229 | 3.14 | 6.00 |
 
 ### 12.11 Segregation audit (3 seeds × 600 students)
 
